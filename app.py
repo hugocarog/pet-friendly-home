@@ -65,6 +65,14 @@ def ocupado(cuidador_id, desde, hasta):
         (cuidador_id, hasta.isoformat(), desde.isoformat())).fetchone() is not None
 
 
+def solicitud_repetida(cuidador_id, mascota_id, desde, hasta):
+    """Indica si la mascota ya tiene una solicitud vigente con ese cuidador en fechas que se cruzan."""
+    return conectar().execute(
+        "SELECT 1 FROM reservas WHERE cuidador_id=? AND mascota_id=? AND estado IN ('pendiente','aceptada') "
+        "AND desde<=? AND hasta>=?",
+        (cuidador_id, mascota_id, hasta.isoformat(), desde.isoformat())).fetchone() is not None
+
+
 def validar_rango(desde, hasta, servicio, errores):
     if not desde:
         errores["desde"] = "Elige la fecha de inicio."
@@ -219,21 +227,24 @@ def create_app(config=None):
         desde, hasta = leer_fecha(filtros["desde"]), leer_fecha(filtros["hasta"])
         if filtros["desde"] or filtros["hasta"]:
             validar_rango(desde, hasta, filtros["servicio"], errores)
+        fechas_validas = not errores
+        if filtros["orden"] == "precio" and filtros["servicio"] not in SERVICIOS:
+            errores["orden"] = "Elige un servicio para comparar precios."
         filas = conectar().execute(
             CONSULTA_CUIDADORES + (" WHERE " + " AND ".join(donde) if donde else "")
             + " GROUP BY c.usuario_id", valores).fetchall()
-        cuidadores = [completar(f) for f in filas]
-        if desde and hasta and not errores:
+        cuidadores = [completar(f) for f in filas] if fechas_validas else []
+        if desde and hasta and fechas_validas:
             cuidadores = [c for c in cuidadores if not ocupado(c["id"], desde, hasta)]
         for c in cuidadores:
             servicio = filtros["servicio"]
             c["servicio_visto"] = servicio if servicio in SERVICIOS else min(c["tarifas"], key=c["tarifas"].get)
-        if filtros["orden"] == "precio":
+        if filtros["orden"] == "precio" and "orden" not in errores:
             cuidadores.sort(key=lambda c: c["tarifas"][c["servicio_visto"]])
         else:
             cuidadores.sort(key=lambda c: (-(c["promedio"] or 0), -c["cantidad"]))
         return render_template("buscar.html", cuidadores=cuidadores, filtros=filtros,
-                               errores=errores, hoy=date.today())
+                               errores=errores, fechas_validas=fechas_validas, hoy=date.today())
 
     @app.get("/cuidadores/<int:cuidador_id>")
     def cuidador(cuidador_id):
@@ -373,6 +384,9 @@ def create_app(config=None):
                 errores["mensaje"] = "Usa hasta 300 caracteres."
             if not errores and ocupado(cuidador_id, desde, hasta):
                 errores["desde"] = f"{c['nombre']} ya tiene un servicio en esas fechas. Prueba con otras."
+            if not errores and solicitud_repetida(cuidador_id, mascota["id"], desde, hasta):
+                errores["desde"] = (f"Ya tienes una solicitud vigente para {mascota['nombre']} en esas fechas. "
+                                    "Revísala en «Mis reservas».")
             if not errores:
                 cantidad = unidades(v["servicio"], desde, hasta)
                 total = cantidad * c["tarifas"][v["servicio"]]
@@ -418,6 +432,8 @@ def create_app(config=None):
             flash("Ya aceptaste otro servicio en esas fechas.", "error")
         elif accion == "finalizar" and date.today() < hasta:
             flash("Podrás finalizar el servicio desde su fecha de término.", "error")
+        elif accion == "cancelar" and r["estado"] == "aceptada" and date.today() >= desde:
+            flash("El servicio ya comenzó. Coordina cualquier cambio con el cuidador.", "error")
         else:
             db.execute("UPDATE reservas SET estado=? WHERE id=?", (final, reserva_id))
             db.commit()
@@ -461,6 +477,10 @@ def create_app(config=None):
     @app.get("/especificaciones")
     def especificaciones():
         return render_template("especificaciones.html")
+
+    @app.get("/diseno")
+    def diseno():
+        return render_template("diseno.html")
 
     @app.post("/especificaciones/modo")
     def modo_especificaciones():

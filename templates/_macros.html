@@ -60,8 +60,8 @@
   {{ texto('hasta', 'Hasta', f.hasta, errores, 'date', extra='min="' ~ hoy ~ '"') }}
   {% if orden %}
   <div class="campo"><label for="orden">Ordenar por</label>
-    <select id="orden" name="orden"><option value="evaluacion">Mejor evaluación</option>
-    <option value="precio" {{ 'selected' if f.orden == 'precio' }}>Menor precio</option></select></div>
+    <select id="orden" name="orden" {{ aria(errores, 'orden') }}><option value="evaluacion">Mejor evaluación</option>
+    <option value="precio" {{ 'selected' if f.orden == 'precio' }}>Menor precio</option></select>{{ error(errores, 'orden') }}</div>
   {% endif %}
   <button class="boton">Buscar cuidadores</button>
 </form>

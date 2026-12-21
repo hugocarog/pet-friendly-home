@@ -14,7 +14,7 @@
   <div class="acciones">
   {% if dueno %}
     {% if r.estado == 'finalizada' and not r.nota %}<a class="boton" href="{{ url_for('evaluar', reserva_id=r.id) }}">Evaluar</a>{{ m.rf('RF-10') }}{% endif %}
-    {% if r.estado in ('pendiente', 'aceptada') %}<details><summary>Cancelar</summary><p>El cuidador verá que cancelaste. No podrás reactivar esta reserva.</p>{{ accion(r, 'cancelar', 'Sí, cancelar reserva', 'peligro') }}</details>{% endif %}
+    {% if r.estado == 'pendiente' or (r.estado == 'aceptada' and hoy < r.desde) %}<details><summary>Cancelar</summary><p>El cuidador verá que cancelaste. No podrás reactivar esta reserva.</p>{{ accion(r, 'cancelar', 'Sí, cancelar reserva', 'peligro') }}</details>{% endif %}
   {% else %}
     {% if r.estado == 'pendiente' %}{{ accion(r, 'aceptar', 'Aceptar', '') }}{{ accion(r, 'rechazar', 'Rechazar') }}{% endif %}
     {% if r.estado == 'aceptada' and hoy >= r.hasta %}{{ accion(r, 'finalizar', 'Marcar como finalizado', '') }}{% endif %}

@@ -90,11 +90,40 @@ class Flujo(unittest.TestCase):
     def test_no_acepta_dos_servicios_cruzados(self):
         self.enviar("/demo/dueno")
         self.solicitar()
-        self.solicitar(desde=dia(31), hasta=dia(34))
+        self.solicitar(mascota=2, desde=dia(31), hasta=dia(34))
         a, b = [f[0] for f in self.sql("SELECT id FROM reservas WHERE desde>=? ORDER BY id", dia(30))]
         self.enviar("/demo/cuidador")
         self.enviar(f"/reservas/{a}/aceptar")
         self.assertIn("Ya aceptaste otro servicio", self.enviar(f"/reservas/{b}/aceptar"))
+
+    def test_ordenar_por_precio_exige_servicio(self):
+        self.assertIn("Elige un servicio para comparar precios", self.ver("/cuidadores?orden=precio"))
+        self.assertNotIn("Elige un servicio para", self.ver("/cuidadores?orden=precio&servicio=paseo"))
+
+    def test_fechas_invalidas_no_muestran_resultados(self):
+        html = self.ver(f"/cuidadores?desde={dia(5)}&hasta={dia(3)}")
+        self.assertIn("igual o posterior", html)
+        self.assertNotIn("cuidadores encontrados", html)
+
+    def test_no_repite_solicitudes_vigentes(self):
+        self.enviar("/demo/dueno")
+        self.solicitar()
+        self.assertIn("Ya tienes una solicitud vigente", self.solicitar(desde=dia(32), hasta=dia(35)))
+        rid = self.sql("SELECT id FROM reservas WHERE desde=?", dia(30))[0][0]
+        self.enviar(f"/reservas/{rid}/cancelar")
+        self.assertIn("Enviaste tu solicitud", self.solicitar())
+
+    def test_cancelar_solo_antes_del_inicio(self):
+        self.enviar("/demo/dueno")
+        iniciada = self.sql("SELECT id FROM reservas WHERE estado='aceptada'")[0][0]
+        self.assertNotIn(f"/reservas/{iniciada}/cancelar", self.ver("/reservas"))
+        self.assertIn("El servicio ya comenzó", self.enviar(f"/reservas/{iniciada}/cancelar"))
+        self.solicitar()
+        futura = self.sql("SELECT id FROM reservas WHERE desde=?", dia(30))[0][0]
+        self.enviar("/demo/cuidador")
+        self.enviar(f"/reservas/{futura}/aceptar")
+        self.enviar("/demo/dueno")
+        self.assertIn("Cancelaste la reserva", self.enviar(f"/reservas/{futura}/cancelar"))
 
     def test_permisos(self):
         self.assertIn("Ingresa a tu cuenta", self.c.get("/reservas", follow_redirects=True).get_data(as_text=True))
@@ -150,6 +179,14 @@ class Flujo(unittest.TestCase):
         html += self.solicitar("revisar")
         vistos = set(re.findall(r'class="rf"[^>]*>(RF-\d+)<', html))
         self.assertEqual(vistos, {c for c in REQUISITOS if c.startswith("RF")})
+
+    def test_diseno_muestra_los_diagramas(self):
+        self.assertIn('href="/diseno"', self.ver("/"))
+        archivos = re.findall(r'src="(/static/diagramas/[^"]+)"', self.ver("/diseno"))
+        self.assertEqual(len(archivos), 4)
+        for ruta in archivos:
+            with self.c.get(ruta) as r:
+                self.assertEqual(r.status_code, 200, ruta)
 
 
 if __name__ == "__main__":

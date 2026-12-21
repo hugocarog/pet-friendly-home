@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block titulo %}Diseño del sistema{% endblock %}
+{% block contenido %}
+<h1>Diseño del sistema</h1>
+<p class="descripcion">Estos diagramas responden a la retroalimentación docente y muestran cómo está construido el prototipo. Cada uno indica las pantallas donde puedes comprobarlo.</p>
+{% for archivo, titulo, texto, alternativa, pantallas in [
+ ('arquitectura', 'Arquitectura de cómputo', 'El navegador muestra las pantallas, Flask aplica las reglas y SQLite guarda los datos. En este prototipo, las tres partes se ejecutan en un mismo computador.',
+  'El navegador envía peticiones HTTP a Flask, que aplica las reglas en Python, consulta SQLite y devuelve páginas HTML creadas con Jinja.', [('inicio', 'Inicio')]),
+ ('datos', 'Base de datos', 'La reserva une al dueño, la mascota y el cuidador, y admite una sola evaluación. PK es clave primaria y FK, clave foránea.',
+  'Siete tablas relacionadas: usuarios, cuidadores, cuidador_especies, tarifas, mascotas, reservas y evaluaciones.', [('mascotas', 'Mis mascotas'), ('reservas', 'Mis reservas')]),
+ ('dfd', 'Diagrama de flujo de datos físico', 'Cada proceso se ejecuta en Flask y cada almacén corresponde a tablas de SQLite. D2 incluye también cuidador_especies y tarifas.',
+  'Siete procesos: crear cuenta, publicar perfil, registrar mascota, buscar cuidadores, registrar solicitud, actualizar reserva y publicar evaluación.', [('registro', 'Crear cuenta'), ('buscar', 'Buscar cuidadores'), ('reservas', 'Mis reservas')]),
+ ('frontera', 'Frontera hombre/máquina', 'A la izquierda están las tareas de las personas y a la derecha, las del sistema. Por ejemplo, el cuidador decide y el sistema registra el nuevo estado al presionar «Aceptar» o «Rechazar».',
+  'Tareas manuales: elegir cuidador, decidir, entregar la mascota, realizar el servicio y valorarlo. Tareas del sistema: registrar la solicitud, actualizar estados y publicar la evaluación.', [('reservas', 'Solicitudes recibidas (como cuidador)')])] %}
+<section aria-labelledby="{{ archivo }}"><h2 id="{{ archivo }}">{{ titulo }}</h2>
+<p class="descripcion">{{ texto }}</p>
+<p>Compruébalo en: {% for destino, nombre in pantallas %}<a href="{{ url_for(destino) }}">{{ nombre }}</a>{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+<div class="desliza diagrama" tabindex="0" role="region" aria-label="Diagrama: {{ titulo }}"><img src="{{ url_for('static', filename='diagramas/' ~ archivo ~ '.svg') }}" alt="{{ alternativa }}"></div></section>{% endfor %}
+{% endblock %}

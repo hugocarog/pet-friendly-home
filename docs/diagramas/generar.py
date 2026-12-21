@@ -68,7 +68,7 @@ def estados():
         flecha([(715, 174), (715, 260)], "dueño|evalúa", 725, 212, ancla="start"),
         flecha([(225, 174), (225, 260)], "cuidador|rechaza", 215, 212, ancla="end"),
         flecha([(280, 170), (405, 262)], "dueño|cancela", 325, 238),
-        flecha([(465, 174), (465, 260)], "dueño|cancela", 475, 212, ancla="start"),
+        flecha([(465, 174), (465, 260)], "dueño cancela|antes del inicio", 475, 212, ancla="start"),
     ]
     return lienzo(850, 240, c, "Diagrama de transición de estados de una reserva", arriba=88)
 

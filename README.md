@@ -28,6 +28,9 @@ datos ficticios. Para volver al estado inicial, detén el programa y borra `inst
 También puedes ingresar con los correos `dueno1@example.com` o `cuidador1@example.com`. La contraseña
 de demostración está en `CLAVE_DEMO`, dentro de `db.py`.
 
+La página «Diseño del sistema» (pie de página) muestra la arquitectura, la base de datos, el flujo de datos
+físico y la frontera hombre/máquina.
+
 ## Estructura
 
 | Archivo | Contenido |
@@ -37,13 +40,25 @@ de demostración está en `CLAVE_DEMO`, dentro de `db.py`.
 | `especificaciones.py` | Requisitos y su relación con las pantallas |
 | `templates/`, `static/` | Pantallas HTML, estilos y logo |
 | `tests/` | Pruebas automatizadas |
-| `docs/` | Diagramas y capturas del informe |
+| `docs/` | Diagramas y capturas, con los scripts que los generan |
 
 ## Pruebas
 
 ```powershell
 python -m unittest discover -s tests
 ```
+
+## Capturas
+
+`docs/capturas/generar.py` recorre el prototipo en Chrome con Playwright y vuelve a crear las capturas.
+Usa una base de datos temporal, por lo que no modifica tus datos.
+
+```powershell
+python -m pip install playwright
+python docs/capturas/generar.py
+```
+
+`antes-despues-movil.png` compara una versión anterior y por eso no se regenera.
 
 ## Límites del prototipo
 

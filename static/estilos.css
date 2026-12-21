@@ -91,6 +91,7 @@ details summary { cursor: pointer; color: var(--petroleo); font-weight: 600; pad
 .desliza { overflow-x: auto; margin-top: 1.5rem; } .matriz { border-collapse: collapse; width: 100%; min-width: 760px; background: var(--papel); }
 .matriz :is(th, td) { text-align: left; vertical-align: top; padding: .65rem .8rem; border: 1px solid var(--linea); } .matriz thead { background: #dcecef; } .matriz tr:target { background: #fff3d1; }
 .matriz th { white-space: nowrap; }
+.diagrama { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 1rem; margin-top: .75rem; } .diagrama img { display: block; width: 100%; min-width: 720px; max-width: 900px; height: auto; margin-inline: auto; }
 .rf { display: inline-block; vertical-align: middle; font-size: .78rem; font-weight: 700; line-height: 1.5; padding: 0 .45rem; border-radius: 4px; background: var(--sol); color: var(--tinta); text-decoration: none; }
 .portada .rf { margin-bottom: .75rem; }
 
