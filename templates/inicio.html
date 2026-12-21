@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block titulo %}Cuidadores de mascotas{% endblock %}
+{% block contenido %}
+<section class="portada">
+  <h1>Encuentra quién cuide a tu mascota</h1>
+  <p>Compara cuidadores de tu comuna, revisa lo que opinan otros dueños y solicita el servicio en línea.</p>
+  <div class="panel">{{ m.rf('RF-01') }}{{ m.filtros(filtros, errores, hoy) }}</div>
+</section>
+<section>
+  <h2>Mejor evaluados {{ m.rf('RF-02') }}</h2>
+  <ul class="tarjetas">{% for c in cuidadores %}{% include '_tarjeta.html' %}{% endfor %}</ul>
+</section>
+{% if not g.usuario %}<section class="franja"><h2>¿Cuidas mascotas?</h2>
+  <p>Publica tus tarifas y recibe solicitudes de dueños de tu comuna.</p>
+  <a class="boton secundario" href="{{ url_for('registro') }}">Crear cuenta de cuidador</a></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block titulo %}Mi perfil de cuidador{% endblock %}
+{% block contenido %}
+<div class="angosto"><h1>Mi perfil de cuidador {{ m.rf('RF-11') }}</h1>
+<p>Esto es lo que ven los dueños. <a href="{{ url_for('cuidador', cuidador_id=g.usuario.id) }}">Ver mi perfil público</a></p>
+{% if errores %}<p class="aviso error" role="alert">Revisa los campos marcados para guardar los cambios.</p>{% endif %}
+<form method="post" class="panel" novalidate>{{ m.csrf() }}{{ m.campos_cuidador(p, errores) }}<button class="boton">Guardar cambios</button></form></div>
+{% endblock %}

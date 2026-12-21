@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<div class="angosto"><h1>Ingresar {{ m.rf('RF-04') }}</h1>
+<p>¿Es tu primera vez? <a href="{{ url_for('registro') }}">Crea una cuenta</a>.</p>
+{% if error %}<p class="aviso error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="panel" novalidate>{{ m.csrf() }}<input type="hidden" name="siguiente" value="{{ siguiente }}">
+  {{ m.texto('correo', 'Correo electrónico', correo, {}, 'email', extra='autocomplete="email"') }}
+  {{ m.texto('clave', 'Contraseña', '', {}, 'password', extra='autocomplete="current-password"') }}
+  <button class="boton">Ingresar</button></form>
+<h2>Revisar el prototipo</h2><p>Entra con una cuenta ficticia, sin contraseña.</p>
+<div class="acciones">
+{% for rol, texto in [('dueno', 'Entrar como dueña'), ('cuidador', 'Entrar como cuidadora')] %}<form method="post" action="{{ url_for('demo', rol=rol) }}">{{ m.csrf() }}<input type="hidden" name="siguiente" value="{{ siguiente }}"><button class="boton secundario">{{ texto }}</button></form>{% endfor %}
+</div></div>
+{% endblock %}

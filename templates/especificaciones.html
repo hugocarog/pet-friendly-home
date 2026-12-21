@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block titulo %}Especificaciones{% endblock %}
+{% block contenido %}
+<h1>Especificaciones del prototipo</h1>
+<p class="descripcion">Cada especificación está asociada a la pantalla y al elemento que la cumple. Activa el modo especificaciones para ver los códigos sobre las pantallas mientras navegas.</p>
+<form method="post" action="{{ url_for('modo_especificaciones') }}">{{ m.csrf() }}<button class="boton {{ 'secundario' if session.especificaciones }}">{{ 'Desactivar' if session.especificaciones else 'Activar' }} modo especificaciones</button></form>
+<div class="desliza" tabindex="0" role="region" aria-label="Matriz de especificaciones"><table class="matriz"><thead><tr><th scope="col">Código</th><th scope="col">Especificación</th><th scope="col">Pantalla</th><th scope="col">Elemento de interfaz</th></tr></thead><tbody>
+{% for codigo, (texto, pantalla, elemento, destino) in REQUISITOS.items() %}<tr id="{{ codigo }}"><th scope="row">{{ codigo }}</th><td>{{ texto }}</td><td><a href="{{ url_for(destino) }}">{{ pantalla }}</a></td><td>{{ elemento }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

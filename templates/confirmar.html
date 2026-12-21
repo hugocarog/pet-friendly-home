@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block titulo %}Confirmar solicitud{% endblock %}
+{% block contenido %}
+<div class="angosto"><h1>Confirma tu solicitud {{ m.rf('RF-07') }}</h1>
+<div class="panel"><dl class="resumen">
+  <dt>Cuidador</dt><dd>{{ c.nombre }}, {{ c.comuna }}</dd>
+  <dt>Mascota</dt><dd>{{ mascota.nombre }}</dd>
+  <dt>Servicio</dt><dd>{{ SERVICIOS[v.servicio][0] }}</dd>
+  <dt>Fechas</dt><dd>{{ v.desde|fecha }} al {{ v.hasta|fecha }}</dd>
+  {% if v.mensaje %}<dt>Mensaje</dt><dd>{{ v.mensaje }}</dd>{% endif %}
+  <dt>Cálculo</dt><dd>{{ cantidad }} {{ SERVICIOS[v.servicio][1] }}{{ 's' if cantidad != 1 }} × {{ c.tarifas[v.servicio]|pesos }}</dd>
+  <dt class="total">Total</dt><dd class="total">{{ total|pesos }}</dd></dl>
+<p class="pista">El pago se acuerda directamente con el cuidador. Puedes cancelar mientras el servicio no haya finalizado.</p>
+<form method="post" class="acciones">{{ m.csrf() }}{% for k, x in v.items() %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endfor %}
+  <button class="boton" name="paso" value="enviar">Enviar solicitud</button><button class="boton secundario" name="paso" value="corregir">Corregir datos</button></form></div></div>
+{% endblock %}

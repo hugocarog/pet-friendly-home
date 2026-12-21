@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block titulo %}Mis mascotas{% endblock %}
+{% block contenido %}
+<h1>Mis mascotas {{ m.rf('RF-05') }}</h1>
+<div class="dos"><section>
+{% for x in mascotas %}<article class="opinion"><h2>{{ x.nombre }}</h2><p class="lugar">{{ ESPECIES[x.especie] }}</p><p>{{ x.cuidados or 'Sin cuidados especiales.' }}</p></article>
+{% else %}<div class="vacio"><p>Registra a tu primera mascota para poder contratar un cuidador.</p></div>{% endfor %}
+</section>
+<form method="post" class="panel" novalidate>{{ m.csrf() }}<h2>Registrar mascota</h2><input type="hidden" name="siguiente" value="{{ siguiente }}">
+  {{ m.texto('nombre', 'Nombre', v.nombre, errores, extra='maxlength="40"') }}
+  {{ m.lista('especie', 'Tipo de mascota', ESPECIES.items(), v.especie, errores, 'Elige una opción') }}
+  {{ m.area('cuidados', 'Cuidados especiales (opcional)', v.cuidados, errores, 'Medicamentos, alergias o hábitos que el cuidador deba conocer.') }}
+  <button class="boton">Registrar mascota</button></form></div>
+{% endblock %}

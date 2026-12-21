@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ c.nombre }}{% endblock %}
+{% block contenido %}
+{% if not g.usuario or g.usuario.rol == 'dueno' %}<p class="volver"><a href="{{ url_for('buscar') }}">Volver a la búsqueda</a></p>{% endif %}
+<div class="dos perfil">
+  <section>
+    <div><div class="ficha">{{ m.avatar(c.nombre) }}<div><h1>{{ c.nombre }} {{ m.rf('RF-03') }}</h1>
+      <p class="lugar">{{ c.comuna }}</p>{{ m.promedio(c) }}</div></div>
+    <p class="descripcion">{{ c.descripcion }}</p>
+    <h2>Mascotas que acepta</h2>
+    <p>{% for e in c.especies %}{{ ESPECIES[e] }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    </div><div class="opiniones"><h2>Evaluaciones</h2>
+    {% for o in opiniones %}<article class="opinion">{{ m.estrellas(o.nota) }}
+      <p>{{ o.comentario }}</p><p class="lugar">{{ o.nombre.split()[0] }} · {{ SERVICIOS[o.servicio][0] }} · {{ o.fecha|fecha }}</p></article>
+    {% else %}<p>{{ c.nombre.split()[0] }} todavía no tiene evaluaciones.</p>{% endfor %}</div>
+  </section>
+  <aside class="panel">
+    <h2>Tarifas</h2>
+    <table class="tarifas"><tbody>{% for s, precio in c.tarifas.items() %}<tr><th scope="row">{{ SERVICIOS[s][0] }}</th><td><strong>{{ precio|pesos }}</strong> por {{ SERVICIOS[s][1] }}</td></tr>{% endfor %}</tbody></table>
+    {% if not g.usuario or g.usuario.rol == 'dueno' %}<a class="boton" href="{{ url_for('contratar', cuidador_id=c.id) }}">Contratar</a>{{ m.rf('RF-06') }}
+    {% elif g.usuario.id == c.id %}<a class="boton secundario" href="{{ url_for('perfil') }}">Editar mi perfil</a>{% endif %}
+  </aside>
+</div>
+{% endblock %}

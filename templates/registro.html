@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block titulo %}Crear cuenta{% endblock %}
+{% block contenido %}
+<div class="angosto"><h1>Crear cuenta {{ m.rf('RF-04') }}</h1>
+<p>¿Ya tienes una? <a href="{{ url_for('ingresar') }}">Ingresa</a>. Todos los campos son obligatorios, salvo los que digan lo contrario.</p>
+{% if errores %}<p class="aviso error" role="alert">Revisa los campos marcados para crear tu cuenta.</p>{% endif %}
+<form method="post" class="panel registro" novalidate>{{ m.csrf() }}
+  <fieldset><legend>Usaré el sitio para</legend><div class="opciones">
+    <label class="opcion"><input type="radio" name="rol" value="dueno" {{ 'checked' if v.rol == 'dueno' }}> Buscar cuidadores</label>
+    <label class="opcion"><input type="radio" name="rol" value="cuidador" id="rol-cuidador" {{ 'checked' if v.rol == 'cuidador' }}> Ofrecer mis cuidados</label></div>{{ m.error(errores, 'rol') }}</fieldset>
+  {{ m.texto('nombre', 'Nombre y apellido', v.nombre, errores, extra='autocomplete="name" maxlength="60"') }}
+  {{ m.texto('correo', 'Correo electrónico', v.correo, errores, 'email', extra='autocomplete="email"') }}
+  {{ m.texto('clave', 'Contraseña', '', errores, 'password', 'Usa al menos 8 caracteres.', 'autocomplete="new-password"') }}
+  <div class="solo-cuidador">{{ m.campos_cuidador(p, errores) }}</div>
+  <button class="boton">Crear cuenta</button>
+</form></div>
+{% endblock %}

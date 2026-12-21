@@ -1,0 +1,33 @@
+{% import '_macros.html' as m with context %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{% endblock %} · Pet Friendly Home</title>
+  <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header class="cabecera"><div class="ancho">
+  <a class="marca" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="34" height="34">Pet Friendly Home</a>
+  {% macro ir(destino, texto) %}<a href="{{ url_for(destino) }}" {{ 'aria-current="page"'|safe if request.endpoint == destino }}>{{ texto }}</a>{% endmacro %}
+  <nav aria-label="Principal">
+    {% if not g.usuario or g.usuario.rol == 'dueno' %}{{ ir('buscar', 'Buscar cuidadores') }}{% endif %}
+    {% if g.usuario and g.usuario.rol == 'dueno' %}{{ ir('reservas', 'Mis reservas') }}{{ ir('mascotas', 'Mis mascotas') }}
+    {% elif g.usuario %}{{ ir('reservas', 'Solicitudes recibidas') }}{{ ir('perfil', 'Mi perfil') }}{% endif %}
+    {{ ir('ayuda', 'Ayuda') }}
+    {% if g.usuario %}<form method="post" action="{{ url_for('salir') }}">{{ m.csrf() }}<span class="quien">{{ g.usuario.nombre }}</span><button class="enlace">Salir</button></form>
+    {% else %}{{ ir('ingresar', 'Ingresar') }}{{ ir('registro', 'Crear cuenta') }}{% endif %}
+  </nav>
+</div></header>
+<main id="contenido" class="ancho" tabindex="-1">
+  {% for tipo, aviso in get_flashed_messages(with_categories=true) %}<p class="aviso {{ tipo }}" role="status">{{ aviso }}</p>{% endfor %}
+  {% block contenido %}{% endblock %}
+</main>
+<footer class="pie"><div class="ancho">
+  <p>Prototipo académico. Las personas, mascotas y evaluaciones son ficticias.</p>
+  <a href="{{ url_for('especificaciones') }}">Especificaciones del prototipo</a>
+</div></footer>
+</body>
+</html>

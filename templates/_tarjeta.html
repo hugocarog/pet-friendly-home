@@ -1,0 +1,10 @@
+<li class="tarjeta">
+  {{ m.avatar(c.nombre) }}
+  <div class="tarjeta-cuerpo">
+    <h3><a href="{{ url_for('cuidador', cuidador_id=c.id) }}">{{ c.nombre }}</a></h3>
+    <p class="lugar">{{ c.comuna }} · {% for e in c.especies %}{{ ESPECIES[e] }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    {{ m.promedio(c) }}
+    <p>{{ c.descripcion }}</p>
+  </div>
+  {% if c.servicio_visto %}<p class="precio"><strong>{{ c.tarifas[c.servicio_visto]|pesos }}</strong> por {{ SERVICIOS[c.servicio_visto][1] }}<br><span>{{ SERVICIOS[c.servicio_visto][0] }}</span></p>{% endif %}
+</li>

@@ -1,0 +1,83 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+
+{# Etiqueta visible solo en el modo especificaciones #}
+{% macro rf(codigo) %}{% if session.especificaciones %}<a class="rf" href="{{ url_for('especificaciones') }}#{{ codigo }}" title="{{ REQUISITOS[codigo][0] }}">{{ codigo }}</a>{% endif %}{% endmacro %}
+
+{% macro error(errores, campo) %}{% if errores.get(campo) %}<p class="error" id="error-{{ campo }}">{{ errores[campo] }}</p>{% endif %}{% endmacro %}
+
+{% macro aria(errores, campo, ayuda='') %}{% if errores.get(campo) %}aria-invalid="true" aria-describedby="error-{{ campo }}"{% elif ayuda %}aria-describedby="{{ ayuda }}"{% endif %}{% endmacro %}
+
+{% macro texto(nombre, etiqueta, valor, errores, tipo='text', ayuda='', extra='') %}
+<div class="campo">
+  <label for="{{ nombre }}">{{ etiqueta }}</label>
+  {% if ayuda %}<p class="pista" id="pista-{{ nombre }}">{{ ayuda }}</p>{% endif %}
+  <input id="{{ nombre }}" name="{{ nombre }}" type="{{ tipo }}" value="{{ valor or '' }}" {{ aria(errores, nombre, 'pista-' ~ nombre if ayuda else '') }} {{ extra|safe }}>
+  {{ error(errores, nombre) }}
+</div>
+{% endmacro %}
+
+{% macro area(nombre, etiqueta, valor, errores, ayuda='', maximo=300) %}
+<div class="campo">
+  <label for="{{ nombre }}">{{ etiqueta }}</label>
+  {% if ayuda %}<p class="pista" id="pista-{{ nombre }}">{{ ayuda }}</p>{% endif %}
+  <textarea id="{{ nombre }}" name="{{ nombre }}" rows="4" maxlength="{{ maximo }}" {{ aria(errores, nombre, 'pista-' ~ nombre if ayuda else '') }}>{{ valor or '' }}</textarea>
+  {{ error(errores, nombre) }}
+</div>
+{% endmacro %}
+
+{# opciones: lista de pares (valor, texto) #}
+{% macro lista(nombre, etiqueta, opciones, valor, errores, vacio) %}
+<div class="campo">
+  <label for="{{ nombre }}">{{ etiqueta }}</label>
+  <select id="{{ nombre }}" name="{{ nombre }}" {{ aria(errores, nombre) }}>
+    <option value="">{{ vacio }}</option>
+    {% for v, t in opciones %}<option value="{{ v }}" {{ 'selected' if v|string == valor|string }}>{{ t }}</option>{% endfor %}
+  </select>
+  {{ error(errores, nombre) }}
+</div>
+{% endmacro %}
+
+
+{% macro estrellas(nota) %}{% set llenas = (nota + 0.5)|int %}<span class="estrellas" role="img" aria-label="{{ llenas }} de 5 estrellas">{% for i in range(1, 6) %}<span class="{{ 'llena' if i <= llenas }}" aria-hidden="true">★</span>{% endfor %}</span>{% endmacro %}
+
+{% macro promedio(c) %}
+{% if c.cantidad %}<p class="promedio">{{ estrellas(c.promedio) }} <strong>{{ c.promedio|nota }}</strong> <span>({{ c.cantidad }} {{ 'evaluación' if c.cantidad == 1 else 'evaluaciones' }})</span></p>
+{% else %}<p class="promedio"><span>Sin evaluaciones todavía</span></p>{% endif %}
+{% endmacro %}
+
+{% macro avatar(nombre) %}<span class="avatar tono{{ nombre|length % 4 }}" aria-hidden="true">{{ nombre.split()|map('first')|join|truncate(2, True, '') }}</span>{% endmacro %}
+
+{% macro filtros(f, errores, hoy, orden=False) %}
+<form class="filtros" action="{{ url_for('buscar') }}" method="get" novalidate>
+  <div class="campo"><label for="comuna">Comuna</label>
+    <select id="comuna" name="comuna"><option value="">Todas</option>
+    {% for c in COMUNAS %}<option {{ 'selected' if f.comuna == c }}>{{ c }}</option>{% endfor %}</select></div>
+  {{ lista('especie', 'Mascota', ESPECIES.items(), f.especie, {}, 'Todas') }}
+  <div class="campo"><label for="servicio">Servicio</label>
+    <select id="servicio" name="servicio"><option value="">Todos</option>
+    {% for k, s in SERVICIOS.items() %}<option value="{{ k }}" {{ 'selected' if f.servicio == k }}>{{ s[0] }}</option>{% endfor %}</select></div>
+  {{ texto('desde', 'Desde', f.desde, errores, 'date', extra='min="' ~ hoy ~ '"') }}
+  {{ texto('hasta', 'Hasta', f.hasta, errores, 'date', extra='min="' ~ hoy ~ '"') }}
+  {% if orden %}
+  <div class="campo"><label for="orden">Ordenar por</label>
+    <select id="orden" name="orden"><option value="evaluacion">Mejor evaluación</option>
+    <option value="precio" {{ 'selected' if f.orden == 'precio' }}>Menor precio</option></select></div>
+  {% endif %}
+  <button class="boton">Buscar cuidadores</button>
+</form>
+{% endmacro %}
+
+{% macro campos_cuidador(p, errores) %}
+<div class="campo"><label for="comuna">Comuna donde atiendes</label>
+  <select id="comuna" name="comuna" {{ aria(errores, 'comuna') }}><option value="">Elige una comuna</option>
+  {% for c in COMUNAS %}<option {{ 'selected' if p.comuna == c }}>{{ c }}</option>{% endfor %}</select>
+  {{ error(errores, 'comuna') }}</div>
+{{ area('descripcion', 'Tu experiencia', p.descripcion, errores, 'Cuenta dónde cuidas, qué incluye el servicio y cómo te comunicas con el dueño.', 400) }}
+<fieldset {{ aria(errores, 'especies') }}><legend>Mascotas que aceptas</legend>
+  <div class="opciones">{% for k, n in ESPECIES.items() %}<label class="opcion"><input type="checkbox" name="especies" value="{{ k }}" {{ 'checked' if k in p.especies }}> {{ n }}</label>{% endfor %}</div>
+  {{ error(errores, 'especies') }}</fieldset>
+<fieldset {{ aria(errores, 'tarifas') }}><legend>Tarifas en pesos</legend>
+  <p class="pista">Deja en blanco los servicios que no ofreces.</p>
+  <div class="tres">{% for k, s in SERVICIOS.items() %}<div class="campo"><label for="precio_{{ k }}">{{ s[0] }}, por {{ s[1] }}</label><input id="precio_{{ k }}" name="precio_{{ k }}" inputmode="numeric" value="{{ p.tarifas.get(k, '') }}"></div>{% endfor %}</div>
+  {{ error(errores, 'tarifas') }}</fieldset>
+{% endmacro %}
