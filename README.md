@@ -40,7 +40,7 @@ físico y la frontera hombre/máquina.
 | `especificaciones.py` | Requisitos y su relación con las pantallas |
 | `templates/`, `static/` | Pantallas HTML, estilos y logo |
 | `tests/` | Pruebas automatizadas |
-| `docs/` | Diagramas y capturas, con los scripts que los generan |
+| `docs/` | Diagramas y capturas, con los scripts que los generan (`tecnicos.py` crea los de `static/diagramas/`) |
 
 ## Pruebas
 

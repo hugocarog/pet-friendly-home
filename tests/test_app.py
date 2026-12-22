@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import date, timedelta
 
@@ -40,13 +41,20 @@ class Flujo(unittest.TestCase):
         import sqlite3
         db = sqlite3.connect(self.app.config["DATABASE"])
         try:
-            return db.execute(consulta, valores).fetchall()
+            with db:
+                return db.execute(consulta, valores).fetchall()
         finally:
             db.close()
 
     def solicitar(self, paso="enviar", **cambios):
-        datos = {"mascota": 1, "servicio": "alojamiento", "desde": dia(30), "hasta": dia(33), "paso": paso}
-        return self.enviar("/contratar/1", **{**datos, **cambios})
+        datos = {"mascota": 1, "servicio": "alojamiento", "desde": dia(30), "hasta": dia(33), "paso": paso, **cambios}
+        if paso == "enviar":  # como en pantalla: primero se revisa y luego se envía el total mostrado
+            html = self.enviar("/contratar/1", **{**datos, "paso": "revisar"})
+            total = re.search(r'name="total" value="(\d+)"', html)
+            if not total:
+                return html
+            datos["total"] = total[1]
+        return self.enviar("/contratar/1", **datos)
 
     def test_busqueda_filtra_y_ordena(self):
         html = self.ver("/cuidadores?comuna=Ñuñoa&especie=gato")
@@ -125,6 +133,81 @@ class Flujo(unittest.TestCase):
         self.enviar("/demo/dueno")
         self.assertIn("Cancelaste la reserva", self.enviar(f"/reservas/{futura}/cancelar"))
 
+    def test_tarifa_con_punto_de_miles(self):
+        self.enviar("/demo/cuidador")
+        datos = {"comuna": "Ñuñoa", "especies": "perro", "descripcion": "Paseos cortos por el barrio."}
+        html = self.enviar("/mi-perfil", precio_alojamiento="18.000", precio_paseo="8.00", **datos)
+        self.assertIn('id="error-precio_paseo"', html)
+        self.assertIn('value="8.00"', html)  # conserva lo escrito
+        self.assertEqual(len(self.sql("SELECT * FROM tarifas WHERE cuidador_id=1")), 2)
+        self.enviar("/mi-perfil", precio_alojamiento="$18.000", precio_paseo="8.500", **datos)
+        self.assertEqual(self.sql("SELECT servicio, precio FROM tarifas WHERE cuidador_id=1 ORDER BY servicio"),
+                         [("alojamiento", 18000), ("paseo", 8500)])
+
+    def test_no_acepta_solicitudes_vencidas(self):
+        rid = self.sql("SELECT id FROM reservas WHERE estado='pendiente'")[0][0]
+        self.sql("UPDATE reservas SET desde=?, hasta=? WHERE id=?", dia(-5), dia(-3), rid)
+        self.enviar("/demo/cuidador")
+        self.assertNotIn(f"/reservas/{rid}/aceptar", self.ver("/reservas"))
+        self.assertIn("La solicitud venció", self.enviar(f"/reservas/{rid}/aceptar"))
+        self.assertIn("Rechazaste la solicitud", self.enviar(f"/reservas/{rid}/rechazar"))
+
+    def test_avisa_si_cambia_el_total(self):
+        self.enviar("/demo/dueno")
+        datos = {"mascota": 1, "servicio": "alojamiento", "desde": dia(30), "hasta": dia(33), "paso": "enviar"}
+        self.assertIn("El total cambió", self.enviar("/contratar/1", total=1000, **datos))
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM reservas WHERE desde=?", dia(30))[0][0], 0)
+        self.assertIn("Enviaste tu solicitud", self.enviar("/contratar/1", total=54000, **datos))
+
+    def test_aceptaciones_simultaneas(self):
+        self.enviar("/demo/dueno")
+        self.solicitar()
+        self.solicitar(mascota=2, desde=dia(31), hasta=dia(34))
+        ids = [f[0] for f in self.sql("SELECT id FROM reservas WHERE desde>=?", dia(30))]
+        clientes = []
+        for _ in ids:
+            c = self.app.test_client()
+            c.get("/")
+            with c.session_transaction() as s:
+                s["usuario_id"] = 1
+                clientes.append((c, s["csrf"]))
+        barrera = threading.Barrier(len(ids))
+
+        def aceptar(rid, cliente, token):
+            barrera.wait()
+            cliente.post(f"/reservas/{rid}/aceptar", data={"csrf": token})
+
+        for _ in range(5):
+            self.sql("UPDATE reservas SET estado='pendiente' WHERE desde>=?", dia(30))
+            hilos = [threading.Thread(target=aceptar, args=(r, *c)) for r, c in zip(ids, clientes)]
+            for h in hilos:
+                h.start()
+            for h in hilos:
+                h.join()
+            aceptadas = self.sql("SELECT COUNT(*) FROM reservas WHERE estado='aceptada' AND desde>=?", dia(30))
+            self.assertEqual(aceptadas[0][0], 1)
+
+    def test_conserva_los_filtros_hasta_contratar(self):
+        consulta = f"servicio=paseo&amp;desde={dia(20)}&amp;hasta={dia(21)}"
+        ruta = consulta.replace("&amp;", "&")
+        self.assertIn(f'href="/cuidadores/1?{consulta}"', self.ver(f"/cuidadores?{ruta}"))
+        html = self.ver(f"/cuidadores/1?{ruta}")
+        self.assertIn(f'href="/contratar/1?{consulta}"', html)
+        self.assertIn(f'href="/cuidadores?{consulta}"', html)
+        self.enviar("/demo/dueno")
+        html = self.ver(f"/contratar/1?{ruta}")
+        self.assertIn(f'value="{dia(20)}"', html)
+        self.assertRegex(html, r'value="paseo" checked')
+        # Lo que se escribe en el formulario prevalece sobre la dirección.
+        html = self.enviar(f"/contratar/1?{ruta}", mascota=1, servicio="alojamiento", desde=dia(30),
+                           hasta=dia(33), paso="revisar")
+        self.assertIn("$54.000", html)
+
+    def test_contacto_solo_si_fue_aceptada(self):
+        self.enviar("/demo/dueno")
+        self.assertEqual(self.ver("/reservas").count("Contacto:"), 1)
+        self.assertIn("cuidador1@example.com", self.ver("/reservas"))
+
     def test_permisos(self):
         self.assertIn("Ingresa a tu cuenta", self.c.get("/reservas", follow_redirects=True).get_data(as_text=True))
         self.enviar("/demo/cuidador")
@@ -149,7 +232,7 @@ class Flujo(unittest.TestCase):
 
     def test_perfil_y_mascota(self):
         self.enviar("/demo/cuidador")
-        self.assertIn("solo con números", self.enviar("/mi-perfil", precio_paseo="gratis"))
+        self.assertIn("entre $1.000 y $200.000", self.enviar("/mi-perfil", precio_paseo="gratis"))
         self.assertIn("$9.500", self.enviar("/mi-perfil", comuna="Santiago", especies="perro", precio_paseo="9500",
                                             descripcion="Paseos cortos por el centro."))
         self.enviar("/demo/dueno")

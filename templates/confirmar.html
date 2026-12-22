@@ -10,7 +10,7 @@
   {% if v.mensaje %}<dt>Mensaje</dt><dd>{{ v.mensaje }}</dd>{% endif %}
   <dt>Cálculo</dt><dd>{{ cantidad }} {{ SERVICIOS[v.servicio][1] }}{{ 's' if cantidad != 1 }} × {{ c.tarifas[v.servicio]|pesos }}</dd>
   <dt class="total">Total</dt><dd class="total">{{ total|pesos }}</dd></dl>
-<p class="pista">El pago se acuerda directamente con el cuidador. Puedes cancelar hasta el día anterior al inicio.</p>
-<form method="post" class="acciones">{{ m.csrf() }}{% for k, x in v.items() %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endfor %}
+<p class="pista">Si el cuidador acepta, verás su correo en «Mis reservas» para acordar el pago y la entrega. Puedes cancelar hasta el día anterior al inicio.</p>
+<form method="post" class="acciones">{{ m.csrf() }}{% for k, x in v.items() %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endfor %}<input type="hidden" name="total" value="{{ total }}">
   <button class="boton" name="paso" value="enviar">Enviar solicitud</button><button class="boton secundario" name="paso" value="corregir">Corregir datos</button></form></div></div>
 {% endblock %}

@@ -1,3 +1,6 @@
+{# Conserva los filtros con valor en los enlaces #}
+{% macro con_filtros(base, f) %}{{ base }}{% for k, x in (f or {}).items() if x %}{{ '?' if loop.first else '&' }}{{ k }}={{ x|urlencode }}{% endfor %}{% endmacro %}
+
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
 
 {# Etiqueta visible solo en el modo especificaciones #}
@@ -77,7 +80,7 @@
   <div class="opciones">{% for k, n in ESPECIES.items() %}<label class="opcion"><input type="checkbox" name="especies" value="{{ k }}" {{ 'checked' if k in p.especies }}> {{ n }}</label>{% endfor %}</div>
   {{ error(errores, 'especies') }}</fieldset>
 <fieldset {{ aria(errores, 'tarifas') }}><legend>Tarifas en pesos</legend>
-  <p class="pista">Deja en blanco los servicios que no ofreces.</p>
-  <div class="tres">{% for k, s in SERVICIOS.items() %}<div class="campo"><label for="precio_{{ k }}">{{ s[0] }}, por {{ s[1] }}</label><input id="precio_{{ k }}" name="precio_{{ k }}" inputmode="numeric" value="{{ p.tarifas.get(k, '') }}"></div>{% endfor %}</div>
+  <p class="pista">Por ejemplo, 8.000. Deja en blanco los servicios que no ofreces.</p>
+  <div class="tres">{% for k, s in SERVICIOS.items() %}<div class="campo"><label for="precio_{{ k }}">{{ s[0] }}, por {{ s[1] }}</label><input id="precio_{{ k }}" name="precio_{{ k }}" inputmode="decimal" value="{{ (p.escritas or p.tarifas).get(k, '') }}" {{ aria(errores, 'precio_' ~ k) }}>{{ error(errores, 'precio_' ~ k) }}</div>{% endfor %}</div>
   {{ error(errores, 'tarifas') }}</fieldset>
 {% endmacro %}

@@ -1,7 +1,7 @@
 <li class="tarjeta">
   {{ m.avatar(c.nombre) }}
   <div class="tarjeta-cuerpo">
-    <h3><a href="{{ url_for('cuidador', cuidador_id=c.id) }}">{{ c.nombre }}</a></h3>
+    <h3><a href="{{ m.con_filtros(url_for('cuidador', cuidador_id=c.id), filtros) }}">{{ c.nombre }}</a></h3>
     <p class="lugar">{{ c.comuna }} · {% for e in c.especies %}{{ ESPECIES[e] }}{{ ', ' if not loop.last }}{% endfor %}</p>
     {{ m.promedio(c) }}
     <p>{{ c.descripcion }}</p>

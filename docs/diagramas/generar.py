@@ -44,7 +44,8 @@ def mapa():
         flecha([(690, 94), (690, 205), (590, 205)], "dueño", 680, 160, ancla="end"),
         flecha([(440, 207), (380, 207)]), flecha([(380, 230), (440, 230)]),
         flecha([(230, 217), (170, 217)]), flecha([(95, 244), (95, 320)], "servicio|finalizado", 105, 278, ancla="start"),
-        flecha([(515, 244), (515, 320)], "sin mascota|registrada", 525, 278, doble=True, ancla="start"),
+        flecha([(500, 244), (500, 320)], "sin mascota|registrada", 490, 285, doble=True, ancla="end"),
+        flecha([(710, 94), (710, 300), (560, 300), (560, 320)], "dueño|nuevo", 700, 262, ancla="end"),
         '<text x="410" y="260" text-anchor="middle" font-size="14" fill="#33474f">corregir</text>',
         caja(650, 320, "Solicitudes|recibidas", "cuidador"), caja(650, 440, "Mi perfil", "cuidador"),
         flecha([(750, 94), (750, 320)], "cuidador", 760, 210, ancla="start"),
@@ -59,16 +60,17 @@ def mapa():
 def estados():
     c = [
         '<circle cx="35" cy="147" r="11" fill="#0b5563"/>',
-        caja(150, 120, "Pendiente", "dueno", radio=27), caja(390, 120, "Aceptada", "dueno", radio=27),
-        caja(640, 120, "Finalizada", "fin", radio=27), caja(640, 260, "Evaluada", "fin", radio=27),
-        caja(150, 260, "Rechazada", "corte", radio=27), caja(390, 260, "Cancelada", "corte", radio=27),
-        flecha([(46, 147), (150, 147)], "dueño envía|solicitud", 96, 115),
-        flecha([(300, 147), (390, 147)], "cuidador|acepta", 345, 115),
-        flecha([(540, 147), (640, 147)], "cuidador|finaliza", 590, 115),
-        flecha([(715, 174), (715, 260)], "dueño|evalúa", 725, 212, ancla="start"),
-        flecha([(225, 174), (225, 260)], "cuidador|rechaza", 215, 212, ancla="end"),
-        flecha([(280, 170), (405, 262)], "dueño|cancela", 325, 238),
-        flecha([(465, 174), (465, 260)], "dueño cancela|antes del inicio", 475, 212, ancla="start"),
+        caja(140, 120, "Pendiente", "dueno", w=140, radio=27), caja(400, 120, "Aceptada", "dueno", w=140, radio=27),
+        caja(690, 120, "Finalizada", "fin", w=140, radio=27),
+        caja(140, 260, "Rechazada", "corte", w=140, radio=27), caja(400, 260, "Cancelada", "corte", w=140, radio=27),
+        flecha([(46, 147), (140, 147)], "dueño envía|solicitud", 92, 115),
+        flecha([(280, 147), (400, 147)], "cuidador acepta|hasta el inicio", 340, 115),
+        flecha([(540, 147), (690, 147)], "cuidador finaliza|desde el término", 615, 115),
+        flecha([(210, 174), (210, 260)], "cuidador|rechaza", 200, 212, ancla="end"),
+        flecha([(265, 171), (412, 263)], "dueño|cancela", 318, 238),
+        flecha([(470, 174), (470, 260)], "dueño cancela|antes del inicio", 480, 212, ancla="start"),
+        '<text x="760" y="200" text-anchor="middle" font-size="14" fill="#33474f">El dueño puede evaluar;'
+        '<tspan x="760" dy="17">el estado no cambia.</tspan></text>',
     ]
     return lienzo(850, 240, c, "Diagrama de transición de estados de una reserva", arriba=88)
 

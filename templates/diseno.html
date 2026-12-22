@@ -8,7 +8,7 @@
   'El navegador envía peticiones HTTP a Flask, que aplica las reglas en Python, consulta SQLite y devuelve páginas HTML creadas con Jinja.', [('inicio', 'Inicio')]),
  ('datos', 'Base de datos', 'La reserva une al dueño, la mascota y el cuidador, y admite una sola evaluación. PK es clave primaria y FK, clave foránea.',
   'Siete tablas relacionadas: usuarios, cuidadores, cuidador_especies, tarifas, mascotas, reservas y evaluaciones.', [('mascotas', 'Mis mascotas'), ('reservas', 'Mis reservas')]),
- ('dfd', 'Diagrama de flujo de datos físico', 'Cada proceso se ejecuta en Flask y cada almacén corresponde a tablas de SQLite. D2 incluye también cuidador_especies y tarifas.',
+ ('dfd', 'Diagrama de flujo de datos físico', 'Entre paréntesis se indica cómo se implementa cada proceso, flujo y almacén. D2 incluye también cuidador_especies y tarifas. Se omite la lectura de nombres en D1, que usan los procesos 4 a 7.',
   'Siete procesos: crear cuenta, publicar perfil, registrar mascota, buscar cuidadores, registrar solicitud, actualizar reserva y publicar evaluación.', [('registro', 'Crear cuenta'), ('buscar', 'Buscar cuidadores'), ('reservas', 'Mis reservas')]),
  ('frontera', 'Frontera hombre/máquina', 'A la izquierda están las tareas de las personas y a la derecha, las del sistema. Por ejemplo, el cuidador decide y el sistema registra el nuevo estado al presionar «Aceptar» o «Rechazar».',
   'Tareas manuales: elegir cuidador, decidir, entregar la mascota, realizar el servicio y valorarlo. Tareas del sistema: registrar la solicitud, actualizar estados y publicar la evaluación.', [('reservas', 'Solicitudes recibidas (como cuidador)')])] %}

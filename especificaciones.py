@@ -17,7 +17,7 @@ REQUISITOS = {
     "RF-05": ("Registrar las mascotas del dueño.",
               "Mis mascotas", "Lista de mascotas y formulario de ingreso", "mascotas"),
     "RF-06": ("Solicitar la contratación de un servicio y conocer su costo total.",
-              "Contratar", "Formulario de contratación con cálculo automático del total", "buscar"),
+              "Contratar", "Formulario de contratación; el total se muestra en «Confirmar solicitud»", "buscar"),
     "RF-07": ("Confirmar los datos antes de enviar la solicitud.",
               "Confirmar solicitud", "Resumen con opciones «Enviar solicitud» y «Corregir datos»", "buscar"),
     "RF-08": ("Permitir al cuidador aceptar, rechazar y finalizar servicios.",
