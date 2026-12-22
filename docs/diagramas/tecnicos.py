@@ -24,9 +24,11 @@ def caja(x, y, w, h, contenido, tipo="externo", radio=0, negrita=True):
             f'stroke-width="2"/>' + texto(x + w / 2, y + h / 2, contenido, negrita=negrita))
 
 
-def almacen(x, y, w, h, contenido):
-    return (f'<path d="M{x + w} {y}H{x}V{y + h}H{x + w}" fill="{FONDO["almacen"]}" stroke="{LINEA}" stroke-width="2"/>'
-            + texto(x + w / 2, y + h / 2, contenido, negrita=True, tam=15))
+def almacen(x, y, w, h, contenido, tam=15):
+    """Rectángulo cerrado con doble línea a la izquierda, para distinguirlo de una entidad."""
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{FONDO["almacen"]}" stroke="{LINEA}" stroke-width="2"/>'
+            f'<line x1="{x + 9}" y1="{y}" x2="{x + 9}" y2="{y + h}" stroke="{LINEA}" stroke-width="2"/>'
+            + texto(x + 4 + w / 2, y + h / 2, contenido, negrita=True, tam=tam))
 
 
 def linea(*puntos, flecha=True, doble=False):
@@ -127,7 +129,7 @@ def dfd():
             c += [linea(*(puntos[::-1] if modo == "l" else puntos), doble=modo == "le"),
                   nota(647, s - 11, flujo, tam=15), almacen(762, s - 22, 170, 44, nombre + "|(SQLite)")]
         y += alto + 10
-    return lienzo(940, int(y), c)
+    return lienzo(950, int(y), c)
 
 
 def frontera():
@@ -150,11 +152,10 @@ def frontera():
     for y, t in ((126, "solicitud recibida"), (256, "servicio aceptado"), (516, "servicio finalizado")):
         c += [linea((560, y), (560, y + 26), (127, y + 26), (127, y + 54)), nota(265, y + 15, t)]
     c += [linea((725, y + 38), (765, y + 38), doble=True) for y in (50, 180, 440)]
-    c += [f'<path d="M890 50H765V516H890" fill="{FONDO["almacen"]}" stroke="{LINEA}" stroke-width="2"/>',
-          texto(828, 283, "reservas|(SQLite)", negrita=True),
+    c += [almacen(765, 50, 135, 466, "reservas|(SQLite)", 16),
           linea((800, 516), (800, 545), (680, 545), (680, 570)), nota(740, 533, "estado"),
-          linea((725, 608), (765, 608)), almacen(765, 583, 125, 50, "evaluaciones|(SQLite)")]
-    return lienzo(900, 690, c)
+          linea((725, 608), (765, 608)), almacen(765, 583, 135, 50, "evaluaciones|(SQLite)")]
+    return lienzo(915, 690, c)
 
 
 if __name__ == "__main__":
