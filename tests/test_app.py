@@ -242,7 +242,7 @@ class Flujo(unittest.TestCase):
         self.c.get("/")
         with self.c.session_transaction() as s:
             token = s["csrf"]
-        for ruta in ("//malo.example", "https://malo.example", "/\\malo.example"):
+        for ruta in ("//malo.example", "https://malo.example", "/\\malo.example", "/\t/malo.example", "/\n/x"):
             with self.subTest(ruta):
                 r = self.c.post("/ingresar", data={"csrf": token, "correo": "dueno1@example.com",
                                                    "clave": "demo1234", "siguiente": ruta})
@@ -262,6 +262,161 @@ class Flujo(unittest.TestCase):
         html += self.solicitar("revisar")
         vistos = set(re.findall(r'class="rf"[^>]*>(RF-\d+)<', html))
         self.assertEqual(vistos, {c for c in REQUISITOS if c.startswith("RF")})
+
+    def test_preferencias_de_visualizacion(self):
+        self.assertIn('<html lang="es" class="">', self.ver("/"))
+        html = self.enviar("/accesibilidad", texto="mayor", contraste="alto", espaciado="raro", siguiente="/ayuda")
+        self.assertIn("Ayuda ·", html)
+        self.assertIn('class="texto-mayor contraste-alto "', html)
+        self.assertRegex(self.c.get_cookie("vista").value, r"^mayor\.alto\.normal$")
+        self.assertEqual(self.c.get_cookie("vista").max_age, 365 * 24 * 3600)
+        self.enviar("/demo/dueno")
+        self.enviar("/salir")
+        self.assertIn("contraste-alto", self.ver("/"))  # se conserva al cambiar de sesión
+        self.assertNotIn("contraste-alto", self.enviar("/accesibilidad", accion="restablecer", contraste="alto"))
+        self.c.set_cookie("vista", '"><script>.x.y')
+        self.assertIn('class=""', self.ver("/"))
+
+    def test_resumen_de_errores_enlaza_cada_campo(self):
+        self.enviar("/demo/cuidador")
+        casos = [self.enviar("/mi-perfil", precio_paseo="gratis"), self.enviar("/registro", rol=""),
+                 self.enviar("/registro", rol="cuidador"), self.ver("/cuidadores?orden=precio&desde=x")]
+        self.enviar("/demo/dueno")
+        lista = self.sql("SELECT id FROM reservas WHERE estado='finalizada' AND dueno_id=7 ORDER BY id DESC")[0][0]
+        casos += [self.enviar("/contratar/1", paso="revisar"), self.enviar("/mascotas"),
+                  self.enviar("/mascotas/1/editar"), self.enviar(f"/reservas/{lista}/evaluar")]
+        for i, html in enumerate(casos):
+            with self.subTest(i):
+                self.assertIn("<title>Error: ", html)
+                resumen = re.search(r'role="alert".*?</div>', html, re.S)[0]
+                enlaces = re.findall(r'href="#([^"]+)"', resumen)
+                self.assertTrue(enlaces)
+                for campo in enlaces:
+                    self.assertEqual(html.count(f'id="{campo}"'), 1, campo)
+                    self.assertIn(f'id="error-{campo}"', html)
+
+    def test_apoyos_se_publican_y_filtran(self):
+        html = self.ver("/cuidadores?apoyo=senas")
+        self.assertIn("1 cuidador encontrado", html)
+        self.assertIn("Antonia Vera", html)
+        self.enviar("/demo/cuidador")
+        datos = {"comuna": "Ñuñoa", "especies": "perro", "precio_paseo": "8000",
+                 "descripcion": "Paseos cortos por el barrio."}
+        datos["especies"] = ["perro", "perro"]  # un valor repetido no produce un error
+        self.assertIn("lengua de señas", self.enviar("/mi-perfil", apoyos=["senas", "senas", "inventado"], **datos))
+        self.assertEqual(self.sql("SELECT apoyo FROM cuidador_apoyos WHERE cuidador_id=1"), [("senas",)])
+        self.assertIn("2 cuidadores encontrados", self.ver("/cuidadores?apoyo=senas"))
+        self.enviar("/demo/dueno")
+        self.assertIn('href="/contratar/1?apoyo=senas"', self.ver("/cuidadores/1?apoyo=senas"))
+
+    def test_editar_y_retirar_mascota(self):
+        self.enviar("/demo/dueno")
+        self.assertIn("Guardaste los datos de Lunita", self.enviar(
+            "/mascotas/1/editar", nombre="Lunita", cuidados="Medicamento a las 21:00.", especie="ave"))
+        self.assertEqual(self.sql("SELECT nombre, especie FROM mascotas WHERE id=1"), [("Lunita", "perro")])
+        self.ver("/mascotas/3/editar", 404)  # mascota de otra persona
+        self.enviar("/mascotas/3/retirar", 404)
+        self.assertIn("tiene una reserva vigente", self.enviar("/mascotas/1/retirar"))
+        self.assertIn("Retiraste a Milo", self.enviar("/mascotas/2/retirar"))
+        self.assertNotIn("Milo", self.ver("/mascotas"))
+        self.assertIn("Milo", self.ver("/reservas"))  # conserva el historial
+        self.assertIn("Elige la mascota", self.enviar("/contratar/1", mascota=2, servicio="paseo", desde=dia(30),
+                                                      hasta=dia(31), paso="revisar"))
+        self.enviar("/demo/cuidador")
+        self.assertIn("Medicamento a las 21:00.", self.ver("/reservas"))
+        self.ver("/mascotas/1/editar", 403)
+
+    def test_reservas_por_grupo(self):
+        self.enviar("/demo/dueno")
+        html = self.ver("/reservas")
+        for texto in ("Todas (4)", "Vigentes (1)", "Por evaluar (1)", "Cerradas (2)"):
+            self.assertIn(texto, html)
+        self.assertEqual(self.ver("/reservas?ver=por-evaluar").count('<article class="reserva"'), 1)
+        self.assertEqual(self.ver("/reservas?ver=otro").count('<article class="reserva"'), 4)
+        self.enviar("/demo/cuidador")
+        self.assertIn("Por responder (1)", self.ver("/reservas"))
+        self.sql("UPDATE reservas SET estado='rechazada' WHERE estado='pendiente'")
+        self.assertIn("No tienes reservas en este grupo", self.ver("/reservas?ver=por-responder"))
+
+    def test_contratar_de_nuevo_y_buscar_reemplazo(self):
+        self.enviar("/demo/dueno")
+        ruta = "/contratar/1?mascota=1&servicio=alojamiento"
+        self.assertIn(ruta.replace("&", "&amp;"), self.ver("/reservas"))
+        html = self.ver(ruta)
+        self.assertRegex(html, r'value="1" selected')
+        self.assertRegex(html, r'value="alojamiento" checked')
+        self.solicitar()
+        self.sql("UPDATE reservas SET estado='rechazada' WHERE desde=?", dia(30))
+        self.assertIn(f"/cuidadores?especie=perro&amp;servicio=alojamiento&amp;desde={dia(30)}&amp;hasta={dia(33)}&amp;sin=1",
+                      self.ver("/reservas"))
+        html = self.ver(f"/cuidadores?especie=perro&servicio=alojamiento&desde={dia(30)}&hasta={dia(33)}&sin=1")
+        self.assertIn("No se muestra a Camila Rojas", html)
+        self.assertNotIn("Camila Rojas</a>", html)
+        self.assertIn("6 cuidadores encontrados", self.ver("/cuidadores?sin=x"))
+
+    def test_contratar_de_nuevo_con_mascota_retirada(self):
+        self.enviar("/demo/dueno")
+        self.enviar("/mascotas/2/retirar")
+        html = self.ver("/contratar/4?mascota=2&servicio=alojamiento")
+        self.assertIn("Milo: ya no está en tus mascotas. Elige otra.", html)
+        self.assertNotRegex(html, r'value="1" selected')
+        self.assertRegex(self.ver("/contratar/4"), r'value="1" selected')  # única opción, sin pedir otra
+        self.assertNotIn("Toby", self.ver("/contratar/4?mascota=3"))  # no revela mascotas ajenas
+
+    def test_cuidados_solo_en_reservas_vigentes(self):
+        self.enviar("/demo/cuidador")
+        self.assertIn("Cuidados:", self.ver("/reservas?ver=aceptadas"))
+        self.assertNotIn("Cuidados:", self.ver("/reservas?ver=cerradas"))
+
+    def test_responder_conserva_el_grupo(self):
+        self.enviar("/demo/cuidador")
+        rid = self.sql("SELECT id FROM reservas WHERE estado='pendiente'")[0][0]
+        html = self.enviar(f"/reservas/{rid}/aceptar", ver="por-responder")
+        self.assertIn("Aceptaste la solicitud", html)
+        self.assertIn("No tienes reservas en este grupo", html)
+
+    def test_no_evalua_reservas_ajenas(self):
+        self.enviar("/demo/dueno")
+        ajena = self.sql("SELECT id FROM reservas WHERE dueno_id<>7 AND estado='finalizada'")[0][0]
+        self.enviar(f"/reservas/{ajena}/evaluar", 404, nota=1, comentario="No debería publicarse")
+
+    def test_retirar_y_contratar_a_la_vez(self):
+        clientes = []
+        for _ in range(2):
+            c = self.app.test_client()
+            c.get("/")
+            with c.session_transaction() as s:
+                s["usuario_id"] = 7
+                clientes.append((c, s["csrf"]))
+        datos = {"mascota": 2, "servicio": "alojamiento", "desde": dia(30), "hasta": dia(33), "total": 54000,
+                 "paso": "enviar"}
+        for _ in range(8):
+            self.sql("DELETE FROM reservas WHERE desde=?", dia(30))
+            self.sql("UPDATE mascotas SET activa=1")
+            barrera = threading.Barrier(2)
+
+            def enviar(cliente, token, ruta, campos):
+                barrera.wait()
+                cliente.post(ruta, data={"csrf": token, **campos})
+
+            hilos = [threading.Thread(target=enviar, args=(*clientes[0], "/contratar/1", datos)),
+                     threading.Thread(target=enviar, args=(*clientes[1], "/mascotas/2/retirar", {}))]
+            for h in hilos:
+                h.start()
+            for h in hilos:
+                h.join()
+            solicitudes = self.sql("SELECT COUNT(*) FROM reservas WHERE desde=?", dia(30))[0][0]
+            activa = self.sql("SELECT activa FROM mascotas WHERE id=2")[0][0]
+            self.assertEqual(solicitudes, activa)  # o se contrató, o se retiró; nunca ambas
+
+    def test_actualiza_una_base_anterior(self):
+        antes = self.sql("SELECT id, nombre, cuidados FROM mascotas")
+        self.sql("DROP TABLE cuidador_apoyos")
+        self.sql("ALTER TABLE mascotas DROP COLUMN activa")
+        for _ in range(2):  # repetir la actualización no cambia nada
+            create_app({"DATABASE": self.app.config["DATABASE"], "SECRET_KEY": "solo-pruebas"})
+        self.assertEqual(self.sql("SELECT id, nombre, cuidados FROM mascotas WHERE activa=1"), antes)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM cuidador_apoyos")[0][0], 7)
 
     def test_diseno_muestra_los_diagramas(self):
         self.assertIn('href="/diseno"', self.ver("/"))

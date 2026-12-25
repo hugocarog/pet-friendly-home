@@ -4,8 +4,9 @@
 <div class="angosto"><p class="volver"><a href="{{ url_for('reservas') }}">Volver a mis reservas</a></p>
 <h1>Evaluar a {{ r.persona }} {{ m.rf('RF-10') }}</h1>
 <p>{{ SERVICIOS[r.servicio][0] }} para {{ r.mascota }}, {{ r.desde|fecha }} al {{ r.hasta|fecha }}.</p>
+{{ m.resumen(errores, 'Corrige estos datos para publicar tu evaluación:') }}
 <form method="post" class="panel" novalidate>{{ m.csrf() }}
-  <fieldset {{ m.aria(errores, 'nota') }}><legend>¿Cómo fue el servicio?</legend>
+  <fieldset id="nota" tabindex="-1" {{ m.aria(errores, 'nota') }}><legend>¿Cómo fue el servicio?</legend>
     <div class="opciones vertical">{% for n, t in [(5, 'Excelente'), (4, 'Bueno'), (3, 'Regular'), (2, 'Malo'), (1, 'Muy malo')] %}<label class="opcion"><input type="radio" name="nota" value="{{ n }}" {{ 'checked' if v.nota == n|string }}> {{ m.estrellas(n) }} {{ t }}</label>{% endfor %}</div>{{ m.error(errores, 'nota') }}</fieldset>
   {{ m.area('comentario', 'Comentario', v.comentario, errores, 'Se publicará con tu primer nombre. Ya no podrás modificarlo.', 400) }}
   <button class="boton">Publicar evaluación</button></form></div>

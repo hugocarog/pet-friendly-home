@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block titulo %}Editar a {{ mascota.nombre }}{% endblock %}
+{% block contenido %}
+<div class="angosto"><p class="volver"><a href="{{ url_for('mascotas') }}">Volver a mis mascotas</a></p>
+<h1>Editar a {{ mascota.nombre }} {{ m.rf('RF-05') }}</h1>
+{{ m.resumen(errores, 'Corrige estos datos para guardar los cambios:') }}
+<form method="post" class="panel" novalidate>{{ m.csrf() }}
+  <p>Tipo de mascota: <strong>{{ ESPECIES[mascota.especie] }}</strong>. Si te equivocaste al elegirlo, retira a la mascota y regístrala de nuevo.</p>
+  {{ m.texto('nombre', 'Nombre', v.nombre, errores, extra='maxlength="40"') }}
+  {{ m.area('cuidados', 'Cuidados especiales (opcional)', v.cuidados, errores, 'El cuidador verá este texto actualizado en las reservas vigentes.') }}
+  <button class="boton">Guardar cambios</button></form></div>
+{% endblock %}

@@ -8,6 +8,11 @@
 
 {% macro error(errores, campo) %}{% if errores.get(campo) %}<p class="error" id="error-{{ campo }}">{{ errores[campo] }}</p>{% endif %}{% endmacro %}
 
+{# Resumen con un enlace a cada campo con error; recibe el foco para que se anuncie de inmediato #}
+{% macro resumen(errores, texto) %}{% if errores %}<div class="aviso error" role="alert" tabindex="-1" autofocus>
+  <p><strong>{{ texto }}</strong></p>
+  <ul>{% for campo, mensaje in errores.items() %}<li><a href="#{{ campo }}">{{ mensaje }}</a></li>{% endfor %}</ul></div>{% endif %}{% endmacro %}
+
 {% macro aria(errores, campo, ayuda='') %}{% if errores.get(campo) %}aria-invalid="true" aria-describedby="error-{{ campo }}"{% elif ayuda %}aria-describedby="{{ ayuda }}"{% endif %}{% endmacro %}
 
 {% macro texto(nombre, etiqueta, valor, errores, tipo='text', ayuda='', extra='') %}
@@ -51,7 +56,8 @@
 {% macro avatar(nombre) %}<span class="avatar tono{{ nombre|length % 4 }}" aria-hidden="true">{{ nombre.split()|map('first')|join|truncate(2, True, '') }}</span>{% endmacro %}
 
 {% macro filtros(f, errores, hoy, orden=False) %}
-<form class="filtros" action="{{ url_for('buscar') }}" method="get" novalidate>
+<form class="filtros" action="{{ url_for('buscar') }}#resultados" method="get" novalidate>
+  {% if f.sin %}<input type="hidden" name="sin" value="{{ f.sin }}">{% endif %}
   <div class="campo"><label for="comuna">Comuna</label>
     <select id="comuna" name="comuna"><option value="">Todas</option>
     {% for c in COMUNAS %}<option {{ 'selected' if f.comuna == c }}>{{ c }}</option>{% endfor %}</select></div>
@@ -59,6 +65,7 @@
   <div class="campo"><label for="servicio">Servicio</label>
     <select id="servicio" name="servicio"><option value="">Todos</option>
     {% for k, s in SERVICIOS.items() %}<option value="{{ k }}" {{ 'selected' if f.servicio == k }}>{{ s[0] }}</option>{% endfor %}</select></div>
+  {{ lista('apoyo', 'Apoyo que necesitas', APOYOS_CORTOS.items(), f.apoyo, {}, 'Ninguno') }}
   {{ texto('desde', 'Desde', f.desde, errores, 'date', extra='min="' ~ hoy ~ '"') }}
   {{ texto('hasta', 'Hasta', f.hasta, errores, 'date', extra='min="' ~ hoy ~ '"') }}
   {% if orden %}
@@ -76,10 +83,13 @@
   {% for c in COMUNAS %}<option {{ 'selected' if p.comuna == c }}>{{ c }}</option>{% endfor %}</select>
   {{ error(errores, 'comuna') }}</div>
 {{ area('descripcion', 'Tu experiencia', p.descripcion, errores, 'Cuenta dónde cuidas, qué incluye el servicio y cómo te comunicas con el dueño.', 400) }}
-<fieldset {{ aria(errores, 'especies') }}><legend>Mascotas que aceptas</legend>
+<fieldset id="especies" tabindex="-1" {{ aria(errores, 'especies') }}><legend>Mascotas que aceptas</legend>
   <div class="opciones">{% for k, n in ESPECIES.items() %}<label class="opcion"><input type="checkbox" name="especies" value="{{ k }}" {{ 'checked' if k in p.especies }}> {{ n }}</label>{% endfor %}</div>
   {{ error(errores, 'especies') }}</fieldset>
-<fieldset {{ aria(errores, 'tarifas') }}><legend>Tarifas en pesos</legend>
+<fieldset><legend>Apoyos que ofreces (opcional)</legend>
+  <p class="pista">Marca solo los que puedas cumplir. Los dueños los usan para buscar.</p>
+  <div class="opciones vertical">{% for k, n in APOYOS.items() %}<label class="opcion"><input type="checkbox" name="apoyos" value="{{ k }}" {{ 'checked' if k in p.apoyos }}> {{ n|replace('tu domicilio', 'el domicilio del dueño') }}</label>{% endfor %}</div></fieldset>
+<fieldset id="tarifas" tabindex="-1" {{ aria(errores, 'tarifas') }}><legend>Tarifas en pesos</legend>
   <p class="pista">Por ejemplo, 8.000. Deja en blanco los servicios que no ofreces.</p>
   <div class="tres">{% for k, s in SERVICIOS.items() %}<div class="campo"><label for="precio_{{ k }}">{{ s[0] }}, por {{ s[1] }}</label><input id="precio_{{ k }}" name="precio_{{ k }}" inputmode="decimal" value="{{ (p.escritas or p.tarifas).get(k, '') }}" {{ aria(errores, 'precio_' ~ k) }}>{{ error(errores, 'precio_' ~ k) }}</div>{% endfor %}</div>
   {{ error(errores, 'tarifas') }}</fieldset>

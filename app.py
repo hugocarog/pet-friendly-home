@@ -12,12 +12,17 @@ from flask import (Flask, abort, flash, g, redirect, render_template, request,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db as datos
-from db import COMUNAS, ESPECIES, SERVICIOS, conectar, unidades
+from db import APOYOS, APOYOS_CORTOS, COMUNAS, ESPECIES, SERVICIOS, conectar, unidades
 from especificaciones import REQUISITOS
 
 MAX_DIAS = 60
 TARIFA_MIN, TARIFA_MAX = 1000, 200000
-FILTROS = ("comuna", "especie", "servicio", "desde", "hasta", "orden")
+FILTROS = ("comuna", "especie", "servicio", "apoyo", "desde", "hasta", "orden", "sin")
+VISTA = {  # preferencias de visualización: la primera opción es la predeterminada
+    "texto": ("Tamaño del texto", {"normal": "Normal", "grande": "Grande", "mayor": "Muy grande"}),
+    "contraste": ("Contraste", {"normal": "Normal", "alto": "Alto"}),
+    "espaciado": ("Espacio entre líneas y letras", {"normal": "Normal", "amplio": "Amplio"}),
+}
 
 ESTADOS = {  # estado: (nombre visible, próximo paso para el dueño, próximo paso para el cuidador)
     "pendiente": ("Pendiente", "Espera la respuesta del cuidador.", "Acepta o rechaza la solicitud."),
@@ -26,6 +31,17 @@ ESTADOS = {  # estado: (nombre visible, próximo paso para el dueño, próximo p
     "rechazada": ("Rechazada", "Busca otro cuidador para estas fechas.", "No tienes acciones pendientes."),
     "cancelada": ("Cancelada", "No tienes acciones pendientes.", "El dueño canceló la reserva."),
     "finalizada": ("Finalizada", "Cuéntanos cómo fue el servicio.", "El dueño ya puede evaluarte."),
+}
+# grupo: (nombre visible, condición) para mostrar las reservas por partes
+GRUPOS = {
+    "dueno": {"todas": ("Todas", lambda r: True),
+              "vigentes": ("Vigentes", lambda r: r["estado"] in ("pendiente", "aceptada")),
+              "por-evaluar": ("Por evaluar", lambda r: r["estado"] == "finalizada" and not r["nota"]),
+              "cerradas": ("Cerradas", lambda r: r["estado"] in ("rechazada", "cancelada") or r["nota"])},
+    "cuidador": {"todas": ("Todas", lambda r: True),
+                 "por-responder": ("Por responder", lambda r: r["estado"] == "pendiente"),
+                 "aceptadas": ("Aceptadas", lambda r: r["estado"] == "aceptada"),
+                 "cerradas": ("Cerradas", lambda r: r["estado"] in ("rechazada", "cancelada", "finalizada"))},
 }
 # acción: (rol que la ejecuta, estados de origen, estado final, aviso)
 TRANSICIONES = {
@@ -107,7 +123,7 @@ def requiere(rol=None):
 
 def destino_seguro(ruta):
     """Acepta solo rutas internas, para no redirigir a otros sitios."""
-    if ruta and ruta.startswith("/") and not ruta.startswith("//") and "\\" not in ruta:
+    if ruta and ruta.startswith("/") and not ruta.startswith("//") and "\\" not in ruta and ruta.isprintable():
         return ruta
     return url_for("inicio")
 
@@ -130,6 +146,8 @@ def completar(fila):
     cuidador = dict(fila)
     cuidador["especies"] = [f["especie"] for f in db.execute(
         "SELECT especie FROM cuidador_especies WHERE cuidador_id=?", (fila["id"],))]
+    cuidador["apoyos"] = [f["apoyo"] for f in db.execute(
+        "SELECT apoyo FROM cuidador_apoyos WHERE cuidador_id=?", (fila["id"],))]
     cuidador["tarifas"] = {f["servicio"]: f["precio"] for f in db.execute(
         "SELECT servicio, precio FROM tarifas WHERE cuidador_id=? ORDER BY servicio", (fila["id"],))}
     return cuidador
@@ -147,7 +165,8 @@ def leer_tarifa(texto):
 def leer_perfil(form, errores):
     """Valida los datos propios del cuidador (registro y edición)."""
     perfil = {"comuna": form.get("comuna", ""), "descripcion": form.get("descripcion", "").strip(),
-              "especies": [e for e in form.getlist("especies") if e in ESPECIES], "tarifas": {}}
+              "especies": [e for e in ESPECIES if e in form.getlist("especies")],
+              "apoyos": [a for a in APOYOS if a in form.getlist("apoyos")], "tarifas": {}}
     if perfil["comuna"] not in COMUNAS:
         errores["comuna"] = "Elige tu comuna."
     if not 20 <= len(perfil["descripcion"]) <= 400:
@@ -172,10 +191,29 @@ def guardar_perfil(usuario_id, perfil):
                "comuna=excluded.comuna, descripcion=excluded.descripcion",
                (usuario_id, perfil["comuna"], perfil["descripcion"]))
     db.execute("DELETE FROM cuidador_especies WHERE cuidador_id=?", (usuario_id,))
+    db.execute("DELETE FROM cuidador_apoyos WHERE cuidador_id=?", (usuario_id,))
     db.execute("DELETE FROM tarifas WHERE cuidador_id=?", (usuario_id,))
     db.executemany("INSERT INTO cuidador_especies VALUES (?,?)", [(usuario_id, e) for e in perfil["especies"]])
+    db.executemany("INSERT INTO cuidador_apoyos VALUES (?,?)", [(usuario_id, a) for a in perfil["apoyos"]])
     db.executemany("INSERT INTO tarifas VALUES (?,?,?)",
                    [(usuario_id, s, p) for s, p in perfil["tarifas"].items()])
+
+
+def leer_vista():
+    """Preferencias de visualización guardadas en el navegador; ignora valores desconocidos."""
+    partes = request.cookies.get("vista", "").split(".") + [""] * len(VISTA)
+    return {k: p if p in opciones else "normal" for (k, (_, opciones)), p in zip(VISTA.items(), partes)}
+
+
+def leer_mascota(form, errores):
+    v = {k: form.get(k, "").strip() for k in ("nombre", "especie", "cuidados")}
+    if not 1 <= len(v["nombre"]) <= 40:
+        errores["nombre"] = "Escribe el nombre de tu mascota."
+    if v["especie"] not in ESPECIES:
+        errores["especie"] = "Elige el tipo de mascota."
+    if len(v["cuidados"]) > 300:
+        errores["cuidados"] = "Usa hasta 300 caracteres."
+    return v
 
 
 def create_app(config=None):
@@ -189,7 +227,7 @@ def create_app(config=None):
     with app.app_context():
         datos.preparar()
 
-    app.jinja_env.globals.update(COMUNAS=COMUNAS, ESPECIES=ESPECIES, SERVICIOS=SERVICIOS,
+    app.jinja_env.globals.update(APOYOS=APOYOS, APOYOS_CORTOS=APOYOS_CORTOS, VISTA=VISTA, COMUNAS=COMUNAS, ESPECIES=ESPECIES, SERVICIOS=SERVICIOS,
                                  ESTADOS=ESTADOS, REQUISITOS=REQUISITOS)
     app.jinja_env.filters["pesos"] = lambda n: "$" + f"{n:,}".replace(",", ".")
     app.jinja_env.filters["fecha"] = lambda t: date.fromisoformat(str(t)).strftime("%d\u2011%m\u2011%Y")
@@ -198,6 +236,7 @@ def create_app(config=None):
     @app.before_request
     def preparar_peticion():
         g.usuario = None
+        g.vista = leer_vista()
         if "usuario_id" in session:
             g.usuario = conectar().execute("SELECT id, nombre, rol FROM usuarios WHERE id=?",
                                            (session["usuario_id"],)).fetchone()
@@ -239,6 +278,15 @@ def create_app(config=None):
         if filtros["servicio"] in SERVICIOS:
             donde.append("EXISTS (SELECT 1 FROM tarifas t WHERE t.cuidador_id=c.usuario_id AND t.servicio=?)")
             valores.append(filtros["servicio"])
+        if filtros["apoyo"] in APOYOS:
+            donde.append("EXISTS (SELECT 1 FROM cuidador_apoyos a WHERE a.cuidador_id=c.usuario_id AND a.apoyo=?)")
+            valores.append(filtros["apoyo"])
+        omitido = None  # cuidador que rechazó la solicitud, al buscar un reemplazo
+        if re.fullmatch(r"[0-9]{1,9}", filtros["sin"]):
+            omitido = conectar().execute("SELECT nombre FROM usuarios WHERE id=? AND rol='cuidador'",
+                                         (int(filtros["sin"]),)).fetchone()
+            donde.append("c.usuario_id<>?")
+            valores.append(int(filtros["sin"]))
         desde, hasta = leer_fecha(filtros["desde"]), leer_fecha(filtros["hasta"])
         if filtros["desde"] or filtros["hasta"]:
             validar_rango(desde, hasta, filtros["servicio"], errores)
@@ -259,7 +307,7 @@ def create_app(config=None):
         else:
             cuidadores.sort(key=lambda c: (-(c["promedio"] or 0), -c["cantidad"]))
         return render_template("buscar.html", cuidadores=cuidadores, filtros=filtros,
-                               errores=errores, fechas_validas=fechas_validas, hoy=date.today())
+                               errores=errores, fechas_validas=fechas_validas, omitido=omitido, hoy=date.today())
 
     @app.get("/cuidadores/<int:cuidador_id>")
     def cuidador(cuidador_id):
@@ -362,35 +410,79 @@ def create_app(config=None):
     def mascotas():
         db, errores = conectar(), {}
         siguiente = request.values.get("siguiente", "")
-        v = {k: request.form.get(k, "").strip() for k in ("nombre", "especie", "cuidados")}
+        v = {}
         if request.method == "POST":
-            if not 1 <= len(v["nombre"]) <= 40:
-                errores["nombre"] = "Escribe el nombre de tu mascota."
-            if v["especie"] not in ESPECIES:
-                errores["especie"] = "Elige el tipo de mascota."
-            if len(v["cuidados"]) > 300:
-                errores["cuidados"] = "Usa hasta 300 caracteres."
+            v = leer_mascota(request.form, errores)
             if not errores:
                 db.execute("INSERT INTO mascotas (dueno_id, nombre, especie, cuidados) VALUES (?,?,?,?)",
                            (g.usuario["id"], v["nombre"], v["especie"], v["cuidados"]))
                 db.commit()
                 flash(f"Registraste a {v['nombre']}.", "ok")
                 return redirect(destino_seguro(siguiente) if siguiente else url_for("mascotas"))
-        lista = db.execute("SELECT * FROM mascotas WHERE dueno_id=? ORDER BY nombre", (g.usuario["id"],)).fetchall()
+        lista = db.execute("SELECT * FROM mascotas WHERE dueno_id=? AND activa=1 ORDER BY nombre", (g.usuario["id"],)).fetchall()
         return render_template("mascotas.html", mascotas=lista, errores=errores, v=v, siguiente=siguiente)
+
+    def mascota_propia(mascota_id):
+        fila = conectar().execute("SELECT * FROM mascotas WHERE id=? AND dueno_id=? AND activa=1",
+                                  (mascota_id, g.usuario["id"])).fetchone()
+        if fila is None:
+            abort(404)
+        return fila
+
+    @app.route("/mascotas/<int:mascota_id>/editar", methods=["GET", "POST"])
+    @requiere("dueno")
+    def editar_mascota(mascota_id):
+        mascota, errores = mascota_propia(mascota_id), {}
+        v = dict(mascota)
+        if request.method == "POST":
+            # El tipo no cambia: las reservas dependen de las especies que acepta cada cuidador.
+            v = leer_mascota({**request.form.to_dict(), "especie": mascota["especie"]}, errores)
+            if not errores:
+                db = conectar()
+                db.execute("UPDATE mascotas SET nombre=?, cuidados=? WHERE id=?",
+                           (v["nombre"], v["cuidados"], mascota_id))
+                db.commit()
+                flash(f"Guardaste los datos de {v['nombre']}.", "ok")
+                return redirect(url_for("mascotas"))
+        return render_template("mascota.html", mascota=mascota, v=v, errores=errores)
+
+    @app.post("/mascotas/<int:mascota_id>/retirar")
+    @requiere("dueno")
+    def retirar_mascota(mascota_id):
+        """Oculta la mascota sin borrar las reservas y evaluaciones anteriores."""
+        db = conectar()
+        db.execute("BEGIN IMMEDIATE")
+        mascota = mascota_propia(mascota_id)
+        if db.execute("SELECT 1 FROM reservas WHERE mascota_id=? AND estado IN ('pendiente','aceptada')",
+                      (mascota_id,)).fetchone():
+            flash(f"{mascota['nombre']} tiene una reserva vigente. Podrás retirarla cuando termine o la canceles.",
+                  "error")
+        else:
+            db.execute("UPDATE mascotas SET activa=0 WHERE id=?", (mascota_id,))
+            db.commit()
+            flash(f"Retiraste a {mascota['nombre']} de tus mascotas.", "ok")
+        return redirect(url_for("mascotas"))
 
     # ---------- Contratación ----------
 
     @app.route("/contratar/<int:cuidador_id>", methods=["GET", "POST"])
     @requiere("dueno")
     def contratar(cuidador_id):
-        db, errores = conectar(), {}
+        db, errores, aviso = conectar(), {}, None
+        if request.form.get("paso") == "enviar":
+            db.execute("BEGIN IMMEDIATE")  # la mascota no puede retirarse mientras se registra la solicitud
         c = obtener_cuidador(cuidador_id)
-        propias = db.execute("SELECT * FROM mascotas WHERE dueno_id=? ORDER BY nombre", (g.usuario["id"],)).fetchall()
+        propias = db.execute("SELECT * FROM mascotas WHERE dueno_id=? AND activa=1 ORDER BY nombre", (g.usuario["id"],)).fetchall()
         compatibles = [m for m in propias if m["especie"] in c["especies"]]
         origen = request.form if request.method == "POST" else request.args
         v = {k: origen.get(k, "").strip() for k in ("mascota", "servicio", "desde", "hasta", "mensaje")}
         paso = request.form.get("paso")
+        if request.method == "GET" and v["mascota"] and v["mascota"] not in [str(m["id"]) for m in compatibles]:
+            pedida = db.execute("SELECT nombre, activa FROM mascotas WHERE id=? AND dueno_id=?",
+                                (v["mascota"], g.usuario["id"])).fetchone()
+            if pedida:
+                motivo = f"{c['nombre']} ya no acepta este tipo de mascota" if pedida["activa"] else "ya no está en tus mascotas"
+                aviso = f"{pedida['nombre']}: {motivo}. Elige otra."
         if request.method == "POST" and paso in ("revisar", "enviar"):
             mascota = next((m for m in compatibles if str(m["id"]) == v["mascota"]), None)
             if mascota is None:
@@ -423,7 +515,7 @@ def create_app(config=None):
                 flash(f"Enviaste tu solicitud a {c['nombre']}.", "ok")
                 return redirect(url_for("reservas"))
         return render_template("contratar.html", c=c, mascotas=compatibles, v=v, filtros=filtros_actuales(),
-                               errores=errores, hoy=date.today())
+                               errores=errores, aviso=aviso, hoy=date.today())
 
     @app.get("/reservas")
     @requiere()
@@ -435,7 +527,11 @@ def create_app(config=None):
             f"FROM reservas r JOIN usuarios u ON u.id=r.{otra} JOIN mascotas m ON m.id=r.mascota_id "
             f"LEFT JOIN evaluaciones e ON e.reserva_id=r.id WHERE r.{propia}=? "
             "ORDER BY r.estado NOT IN ('pendiente','aceptada'), r.desde DESC", (g.usuario["id"],)).fetchall()
-        return render_template("reservas.html", reservas=filas, hoy=date.today().isoformat())
+        grupos = GRUPOS[g.usuario["rol"]]
+        grupo = request.args.get("ver") if request.args.get("ver") in grupos else "todas"
+        opciones = [(k, nombre, sum(1 for r in filas if cumple(r))) for k, (nombre, cumple) in grupos.items()]
+        return render_template("reservas.html", reservas=[r for r in filas if grupos[grupo][1](r)],
+                               opciones=opciones, grupo=grupo, hay=bool(filas), hoy=date.today().isoformat())
 
     @app.post("/reservas/<int:reserva_id>/<accion>")
     @requiere()
@@ -463,12 +559,14 @@ def create_app(config=None):
             db.execute("UPDATE reservas SET estado=? WHERE id=?", (final, reserva_id))
             db.commit()
             flash(aviso, "ok")
-        return redirect(url_for("reservas"))
+        return redirect(url_for("reservas", ver=request.form.get("ver") or None))
 
     @app.route("/reservas/<int:reserva_id>/evaluar", methods=["GET", "POST"])
     @requiere("dueno")
     def evaluar(reserva_id):
         db, errores = conectar(), {}
+        if request.method == "POST":
+            db.execute("BEGIN IMMEDIATE")  # evita publicar dos veces la misma evaluación
         r = db.execute(
             "SELECT r.*, u.nombre AS persona, m.nombre AS mascota, e.nota FROM reservas r "
             "JOIN usuarios u ON u.id=r.cuidador_id JOIN mascotas m ON m.id=r.mascota_id "
@@ -498,6 +596,21 @@ def create_app(config=None):
     @app.get("/ayuda")
     def ayuda():
         return render_template("ayuda.html")
+
+    @app.route("/accesibilidad", methods=["GET", "POST"])
+    def accesibilidad():
+        siguiente = request.values.get("siguiente", "")
+        if request.method == "POST":
+            elegidas, aviso = ["normal"] * len(VISTA), "Volviste a la vista normal."
+            if request.form.get("accion") != "restablecer":
+                elegidas = [request.form.get(k) if request.form.get(k) in opciones else "normal"
+                            for k, (_, opciones) in VISTA.items()]
+                aviso = "Guardaste tus preferencias de visualización en este navegador."
+            flash(aviso, "ok")
+            respuesta = redirect(destino_seguro(siguiente) if siguiente else url_for("accesibilidad"))
+            respuesta.set_cookie("vista", ".".join(elegidas), max_age=365 * 24 * 3600, samesite="Lax", httponly=True)
+            return respuesta
+        return render_template("accesibilidad.html", siguiente=siguiente)
 
     @app.get("/especificaciones")
     def especificaciones():

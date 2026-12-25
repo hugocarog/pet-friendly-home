@@ -57,7 +57,7 @@ def arquitectura():
           caja(365, 140, 225, 65, "Reglas del negocio|Python", "proceso"),
           caja(365, 225, 225, 65, "Plantillas de pantalla|Jinja", "proceso"),
           caja(725, 60, 150, 95, "SQLite|Un solo archivo", "almacen"),
-          caja(725, 195, 150, 90, "Siete tablas|relacionadas", "almacen", negrita=False),
+          caja(725, 195, 150, 90, "Ocho tablas|relacionadas", "almacen", negrita=False),
           linea((215, 87), (365, 87)), nota(290, 74, "petición HTTP"),
           linea((365, 257), (215, 257)), nota(290, 244, "página HTML"),
           linea((590, 172), (690, 172), (690, 107), (725, 107), doble=True), nota(661, 193, "consultas SQL")]
@@ -75,19 +75,21 @@ def datos():
     c = [linea(*p, flecha=False) for p in (
         [(220, 85), (340, 85)], [(560, 60), (670, 60)], [(560, 115), (615, 115), (615, 215), (670, 215)],
         [(110, 178), (110, 270)], [(190, 178), (190, 225), (385, 225), (385, 270)], [(450, 136), (450, 270)],
-        [(220, 345), (340, 345)], [(560, 400), (670, 400)])]
+        [(220, 345), (340, 345)], [(560, 440), (670, 440)],
+        [(615, 215), (615, 330), (670, 330)])]
     c += [texto(x, y, n, negrita=True, color=LINEA) for x, y, n in (
         (232, 73, "1"), (322, 73, "0..1"), (572, 48, "1"), (655, 48, "N"), (572, 103, "1"), (655, 203, "N"),
         (122, 190, "1"), (124, 258, "N"), (202, 190, "1"), (399, 258, "N"), (462, 148, "1"), (464, 258, "N"),
-        (232, 333, "1"), (326, 333, "N"), (572, 388, "1"), (652, 388, "0..1"))]
+        (232, 333, "1"), (326, 333, "N"), (572, 428, "1"), (652, 428, "0..1"), (655, 318, "N"))]
     c += [tabla(20, 30, 200, "usuarios", ["id (PK)", "nombre", "correo", "clave (hash)", "rol"]),
           tabla(340, 30, 220, "cuidadores", ["usuario_id (PK, FK)", "comuna", "descripcion"]),
           tabla(670, 20, 210, "cuidador_especies", ["cuidador_id (PK, FK)", "especie (PK)"]),
-          tabla(670, 160, 210, "tarifas", ["cuidador_id (PK, FK)", "servicio (PK)", "precio"]),
-          tabla(20, 270, 200, "mascotas", ["id (PK)", "dueno_id (FK)", "nombre", "especie", "cuidados"]),
+          tabla(670, 150, 210, "tarifas", ["cuidador_id (PK, FK)", "servicio (PK)", "precio"]),
+          tabla(20, 270, 200, "mascotas", ["id (PK)", "dueno_id (FK)", "nombre", "especie", "cuidados", "activa"]),
           tabla(340, 270, 220, "reservas", ["id (PK)", "dueno_id (FK)", "cuidador_id (FK)", "mascota_id (FK)",
                                              "servicio", "desde", "hasta", "mensaje", "total", "estado"]),
-          tabla(670, 340, 210, "evaluaciones", ["reserva_id (PK, FK)", "nota", "comentario", "fecha"])]
+          tabla(670, 280, 210, "cuidador_apoyos", ["cuidador_id (PK, FK)", "apoyo (PK)"]),
+          tabla(670, 390, 210, "evaluaciones", ["reserva_id (PK, FK)", "nota", "comentario", "fecha"])]
     return lienzo(900, 560, c)
 
 
@@ -100,8 +102,8 @@ def dfd():
          [(d1, "le", "cuenta (SELECT, INSERT)"), (d2, "e", "perfil y tarifas (INSERT)")]),
         ("2. Publicar perfil|y tarifas", [("Cuidador", "perfil y tarifas|(HTTP POST)", "perfil guardado|(HTML)")],
          [(d2, "le", "perfil (SELECT, UPDATE)")]),
-        ("3. Registrar|mascota", [("Dueño", "datos de mascota|(HTTP POST)", "lista de mascotas|(HTML)")],
-         [(d3, "le", "mascota (SELECT, INSERT)")]),
+        ("3. Mantener|mascotas", [("Dueño", "datos de mascota|(HTTP POST)", "lista de mascotas|(HTML)")],
+         [(d3, "le", "mascota|(SELECT, INSERT, UPDATE)"), (d4, "l", "reserva vigente (SELECT)")]),
         ("4. Buscar|cuidadores", [("Visitante /|Dueño", "filtros|(HTTP GET)", "cuidadores|disponibles (HTML)")],
          [(d2, "l", "perfil y tarifas (SELECT)"), (d4, "l", "fechas ocupadas (SELECT)"),
           (d5, "l", "promedio (SELECT)")]),
@@ -127,7 +129,7 @@ def dfd():
             s, p = centro + (i - (n - 1) / 2) * 54, centro + (i - (n - 1) / 2) * 24
             puntos = [(500, p), (525, p), (543, s), (762, s)]
             c += [linea(*(puntos[::-1] if modo == "l" else puntos), doble=modo == "le"),
-                  nota(647, s - 11, flujo, tam=15), almacen(762, s - 22, 170, 44, nombre + "|(SQLite)")]
+                  nota(647, s - 11 - 9 * flujo.count("|"), flujo, tam=15), almacen(762, s - 22, 170, 44, nombre + "|(SQLite)")]
         y += alto + 10
     return lienzo(950, int(y), c)
 

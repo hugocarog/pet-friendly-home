@@ -1,9 +1,9 @@
 {% import '_macros.html' as m with context %}<!doctype html>
-<html lang="es">
+<html lang="es" class="{% for k, x in g.vista.items() if x != 'normal' %}{{ k }}-{{ x }} {% endfor %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}{% endblock %} · Pet Friendly Home</title>
+  <title>{% if errores or error %}Error: {% endif %}{% block titulo %}{% endblock %} · Pet Friendly Home</title>
   <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
 </head>
@@ -17,9 +17,10 @@
     {% if g.usuario and g.usuario.rol == 'dueno' %}{{ ir('reservas', 'Mis reservas') }}{{ ir('mascotas', 'Mis mascotas') }}
     {% elif g.usuario %}{{ ir('reservas', 'Solicitudes recibidas') }}{{ ir('perfil', 'Mi perfil') }}{% endif %}
     {{ ir('ayuda', 'Ayuda') }}
-    {% if g.usuario %}<form method="post" action="{{ url_for('salir') }}">{{ m.csrf() }}<span class="quien">{{ g.usuario.nombre }}</span><button class="enlace">Salir</button></form>
-    {% else %}{{ ir('ingresar', 'Ingresar') }}{{ ir('registro', 'Crear cuenta') }}{% endif %}
+    <a href="{{ url_for('accesibilidad', siguiente=request.full_path.rstrip('?') if request.method == 'GET' and request.endpoint != 'accesibilidad' else None) }}" {{ 'aria-current="page"'|safe if request.endpoint == 'accesibilidad' }}>Accesibilidad</a>
+    {% if not g.usuario %}{{ ir('ingresar', 'Ingresar') }}{{ ir('registro', 'Crear cuenta') }}{% endif %}
   </nav>
+  {% if g.usuario %}<form class="cuenta" method="post" action="{{ url_for('salir') }}">{{ m.csrf() }}<span class="quien">{{ g.usuario.nombre }}</span><button class="enlace">Salir</button></form>{% endif %}
 </div></header>
 <main id="contenido" class="ancho" tabindex="-1">
   {% for tipo, aviso in get_flashed_messages(with_categories=true) %}<p class="aviso {{ tipo }}" role="status">{{ aviso }}</p>{% endfor %}

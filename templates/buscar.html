@@ -2,9 +2,11 @@
 {% block titulo %}Buscar cuidadores{% endblock %}
 {% block contenido %}
 <h1>Buscar cuidadores {{ m.rf('RF-01') }}</h1>
+{{ m.resumen(errores, 'Revisa estos filtros:') }}
 <div class="panel">{{ m.filtros(filtros, errores, hoy, orden=True) }}</div>
 {% if not fechas_validas %}<div class="vacio" style="margin-top:2rem"><p>Corrige las fechas marcadas para ver los cuidadores disponibles.</p></div>
-{% else %}<h2>{{ cuidadores|length }} {{ 'cuidador encontrado' if cuidadores|length == 1 else 'cuidadores encontrados' }} {{ m.rf('RF-02') }}</h2>
+{% else %}<h2{% if not errores %} id="resultados" tabindex="-1"{% endif %}>{{ cuidadores|length }} {{ 'cuidador encontrado' if cuidadores|length == 1 else 'cuidadores encontrados' }} {{ m.rf('RF-02') }}</h2>
+{% if omitido %}<p>No se muestra a {{ omitido.nombre }}, porque buscas un reemplazo.</p>{% endif %}
 {% if cuidadores %}<ul class="tarjetas">{% for c in cuidadores %}{% include '_tarjeta.html' %}{% endfor %}</ul>
 {% else %}<div class="vacio"><p>Ningún cuidador cumple con todos los filtros. Prueba con otra comuna u otras fechas.</p>
 <a class="boton secundario" href="{{ url_for('buscar') }}">Quitar filtros</a></div>{% endif %}{% endif %}

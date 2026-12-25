@@ -5,6 +5,7 @@
     <p class="lugar">{{ c.comuna }} · {% for e in c.especies %}{{ ESPECIES[e] }}{{ ', ' if not loop.last }}{% endfor %}</p>
     {{ m.promedio(c) }}
     <p>{{ c.descripcion }}</p>
+    {% if c.apoyos %}<p class="lugar"><strong>Apoyos:</strong> {% for a in c.apoyos %}{{ APOYOS[a]|lower }}{{ '; ' if not loop.last }}{% endfor %}.</p>{% endif %}
   </div>
   {% if c.servicio_visto %}<p class="precio"><strong>{{ c.tarifas[c.servicio_visto]|pesos }}</strong> por {{ SERVICIOS[c.servicio_visto][1] }}<br><span>{{ SERVICIOS[c.servicio_visto][0] }}</span></p>{% endif %}
 </li>

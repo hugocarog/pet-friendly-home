@@ -13,6 +13,14 @@ SERVICIOS = {  # clave: (nombre, unidad de cobro)
     "paseo": ("Paseo", "día"),
     "visita": ("Visita a domicilio", "día"),
 }
+APOYOS = {  # apoyos que el cuidador declara ofrecer a dueños con distintas necesidades
+    "retiro": "Retira y entrega a la mascota en tu domicilio",
+    "escrito": "Coordina todo por escrito",
+    "senas": "Se comunica en lengua de señas chilena",
+    "acceso": "Recibe en un lugar sin escalones",
+}
+APOYOS_CORTOS = {"retiro": "Retiro a domicilio", "escrito": "Todo por escrito",
+                 "senas": "Lengua de señas", "acceso": "Sin escalones"}  # para la lista del filtro
 
 # Contraseña de las cuentas ficticias de demostración (solo para el prototipo).
 CLAVE_DEMO = "demo1234"
@@ -46,7 +54,8 @@ CREATE TABLE mascotas (
     dueno_id INTEGER NOT NULL REFERENCES usuarios(id),
     nombre TEXT NOT NULL,
     especie TEXT NOT NULL,
-    cuidados TEXT NOT NULL DEFAULT ''
+    cuidados TEXT NOT NULL DEFAULT '',
+    activa INTEGER NOT NULL DEFAULT 1 CHECK (activa IN (0, 1))
 );
 CREATE TABLE reservas (
     id INTEGER PRIMARY KEY,
@@ -68,6 +77,14 @@ CREATE TABLE evaluaciones (
     fecha TEXT NOT NULL
 );
 """
+ESQUEMA_APOYOS = """
+CREATE TABLE cuidador_apoyos (
+    cuidador_id INTEGER NOT NULL REFERENCES cuidadores(usuario_id),
+    apoyo TEXT NOT NULL,
+    PRIMARY KEY (cuidador_id, apoyo)
+);
+"""
+APOYOS_DEMO = {1: ("retiro", "escrito"), 3: ("escrito", "senas"), 4: ("acceso",), 5: ("retiro", "acceso")}
 
 
 def conectar():
@@ -90,10 +107,28 @@ def unidades(servicio, desde, hasta):
     return dias if servicio == "alojamiento" else dias + 1
 
 
+def crear_apoyos(db):
+    """Crea la tabla de apoyos y la completa para los cuidadores ficticios."""
+    db.execute(ESQUEMA_APOYOS)
+    for numero, apoyos in APOYOS_DEMO.items():
+        db.executemany("INSERT INTO cuidador_apoyos SELECT id, ? FROM usuarios WHERE correo=?",
+                       [(a, f"cuidador{numero}@example.com") for a in apoyos])
+
+
+def actualizar(db):
+    """Agrega lo que falta en una base creada con una versión anterior, sin perder sus datos."""
+    if "activa" not in [c["name"] for c in db.execute("PRAGMA table_info(mascotas)")]:
+        db.execute("ALTER TABLE mascotas ADD COLUMN activa INTEGER NOT NULL DEFAULT 1 CHECK (activa IN (0, 1))")
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'cuidador_apoyos'").fetchone():
+        crear_apoyos(db)
+    db.commit()
+
+
 def preparar():
     """Crea las tablas y carga la demostración si la base está vacía."""
     db = conectar()
     if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'usuarios'").fetchone():
+        actualizar(db)
         return
     db.executescript(ESQUEMA)
     clave = generate_password_hash(CLAVE_DEMO)
@@ -128,6 +163,8 @@ def preparar():
         db.execute("INSERT INTO cuidadores VALUES (?,?,?)", (uid, comuna, texto))
         db.executemany("INSERT INTO cuidador_especies VALUES (?,?)", [(uid, e) for e in especies])
         db.executemany("INSERT INTO tarifas VALUES (?,?,?)", [(uid, s, p) for s, p in tarifas.items()])
+
+    crear_apoyos(db)
 
     def mascota(dueno, nombre, especie, cuidados=""):
         return db.execute("INSERT INTO mascotas (dueno_id, nombre, especie, cuidados) VALUES (?,?,?,?)",

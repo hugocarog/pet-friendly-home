@@ -31,6 +31,17 @@ de demostración está en `CLAVE_DEMO`, dentro de `db.py`.
 La página «Diseño del sistema» (pie de página) muestra la arquitectura, la base de datos, el flujo de datos
 físico y la frontera hombre/máquina.
 
+## Inclusión y ergonomía
+
+- **Accesibilidad** (menú): tamaño de texto, contraste y espaciado. Se guardan en el navegador, sin necesidad de cuenta.
+- **Apoyos**: cada cuidador declara los que ofrece y el dueño busca con «Apoyo que necesitas», de a un apoyo por búsqueda.
+- **Errores**: registro, perfil, mascotas, búsqueda, contratación y evaluación resumen los errores con enlaces a los
+  campos. «Ingresar» muestra un solo aviso, para no revelar si falló el correo o la contraseña.
+- **Controles** de al menos 44 píxeles, salvo los enlaces dentro de un texto.
+- **Mis mascotas** permite editar y retirar; **Mis reservas** se divide en grupos y permite contratar de nuevo.
+
+Si ya tenías una base de datos de una versión anterior, se actualiza sola al iniciar y conserva tus datos.
+
 ## Estructura
 
 | Archivo | Contenido |
@@ -58,7 +69,21 @@ python -m pip install playwright
 python docs/capturas/generar.py
 ```
 
-`antes-despues-movil.png` compara una versión anterior y por eso no se regenera.
+`antes-despues-movil.png` y `22-controles-antes-despues.png` comparan una versión anterior y por eso no se regeneran.
+
+## Medición de accesibilidad
+
+`docs/accesibilidad/medir.py` cuenta los controles menores de 44 píxeles, las pantallas con desborde horizontal y las
+fallas que detecta axe-core. Requiere Google Chrome, Playwright y axe-core, que se descarga con npm:
+
+```powershell
+npm pack axe-core@4.14.1
+tar -xf axe-core-4.14.1.tgz
+python docs/accesibilidad/medir.py package/axe.min.js
+```
+
+Para medir otra versión, agrega al final la carpeta donde está. Las herramientas automáticas no detectan todas las
+barreras: falta probar con un lector de pantalla y con personas con discapacidad.
 
 ## Límites del prototipo
 

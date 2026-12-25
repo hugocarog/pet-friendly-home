@@ -9,6 +9,9 @@
     <p class="descripcion">{{ c.descripcion }}</p>
     <h2>Mascotas que acepta</h2>
     <p>{% for e in c.especies %}{{ ESPECIES[e] }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    {% if c.apoyos %}<h2>Apoyos que ofrece {{ m.rf('RF-13') }}</h2>
+    <ul class="apoyos">{% for a in c.apoyos %}<li>{{ APOYOS[a] }}</li>{% endfor %}</ul>
+    <p class="pista">Información declarada por el cuidador.</p>{% endif %}
     </div><div class="opiniones"><h2>Evaluaciones</h2>
     {% for o in opiniones %}<article class="opinion">{{ m.estrellas(o.nota) }}
       <p>{{ o.comentario }}</p><p class="lugar">{{ o.nombre.split()[0] }} · {{ SERVICIOS[o.servicio][0] }} · {{ o.fecha|fecha }}</p></article>

@@ -2,8 +2,11 @@
 {% block titulo %}Mis mascotas{% endblock %}
 {% block contenido %}
 <h1>Mis mascotas {{ m.rf('RF-05') }}</h1>
+{{ m.resumen(errores, 'Corrige estos datos para registrar a tu mascota:') }}
 <div class="dos"><section>
-{% for x in mascotas %}<article class="opinion"><h2>{{ x.nombre }}</h2><p class="lugar">{{ ESPECIES[x.especie] }}</p><p>{{ x.cuidados or 'Sin cuidados especiales.' }}</p></article>
+{% for x in mascotas %}<article class="opinion"><h2>{{ x.nombre }}</h2><p class="lugar">{{ ESPECIES[x.especie] }}</p><p>{{ x.cuidados or 'Sin cuidados especiales.' }}</p>
+<div class="acciones"><a class="boton secundario" href="{{ url_for('editar_mascota', mascota_id=x.id) }}">Editar<span class="oculto"> a {{ x.nombre }}</span></a>
+<details><summary>Retirar<span class="oculto"> a {{ x.nombre }}</span></summary><p>Dejará de aparecer al contratar. Sus reservas anteriores se conservan.</p><form method="post" action="{{ url_for('retirar_mascota', mascota_id=x.id) }}">{{ m.csrf() }}<button class="boton peligro">Sí, retirar a {{ x.nombre }}</button></form></details></div></article>
 {% else %}<div class="vacio"><p>Registra a tu primera mascota para poder contratar un cuidador.</p></div>{% endfor %}
 </section>
 <form method="post" class="panel" novalidate>{{ m.csrf() }}<h2>Registrar mascota</h2><input type="hidden" name="siguiente" value="{{ siguiente }}">

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block titulo %}Accesibilidad{% endblock %}
+{% block contenido %}
+<div class="angosto"><h1>Accesibilidad {{ m.rf('RNF-05') }}</h1>
+<p>Ajusta cómo se ve el sitio. Tus preferencias se guardan en este navegador, aunque no tengas una cuenta.</p>
+<form method="post" class="panel">{{ m.csrf() }}<input type="hidden" name="siguiente" value="{{ siguiente }}">
+  {% for k, (nombre, opciones) in VISTA.items() %}<fieldset><legend>{{ nombre }}</legend><div class="opciones">
+    {% for x, t in opciones.items() %}<label class="opcion"><input type="radio" name="{{ k }}" value="{{ x }}" {{ 'checked' if g.vista[k] == x }}> {{ t }}</label>{% endfor %}</div></fieldset>
+  {% endfor %}
+  <div class="acciones"><button class="boton">Guardar preferencias</button><button class="boton secundario" name="accion" value="restablecer">Volver a la vista normal</button></div></form>
+<h2>Qué ofrece el sitio</h2>
+<ul><li>Puedes recorrerlo solo con el teclado: <kbd>Tab</kbd> avanza, <kbd>Mayús</kbd> + <kbd>Tab</kbd> retrocede y <kbd>Enter</kbd> activa.</li>
+<li>Si un formulario tiene errores, verás una lista con un enlace a cada campo.</li>
+<li>Al buscar puedes elegir cuidadores que ofrecen un apoyo, como coordinar por escrito o retirar a la mascota en tu domicilio.</li></ul></div>
+{% endblock %}

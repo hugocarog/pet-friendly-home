@@ -64,6 +64,56 @@ def recorrer(pagina):
     captura("09-solicitudes")
 
 
+def recorrer_mejoras(navegador):
+    """Capturas de inclusión y ergonomía, en tamaño de teléfono y de computador."""
+    contexto = navegador.new_context(viewport={"width": 375, "height": 900}, device_scale_factor=2)
+    tel = contexto.new_page()
+
+    def captura(nombre, pagina=tel, desde="main", hasta=None):
+        """Guarda la página a todo lo ancho, desde un elemento y hasta otro, con un margen."""
+        arriba = pagina.locator(desde).first.bounding_box()["y"]
+        fin = pagina.locator(hasta or "main").last.bounding_box()
+        alto = fin["y"] + fin["height"] - arriba
+        pagina.screenshot(path=str(AQUI / f"{nombre}.png"), full_page=True,
+                          clip={"x": 0, "y": arriba, "width": pagina.viewport_size["width"], "height": alto})
+
+    tel.goto(f"{URL}/cuidadores/3")
+    captura("13-vista-normal")
+    tel.click("text=Accesibilidad")
+    captura("14-accesibilidad")
+    for valor in ("mayor", "alto", "amplio"):
+        tel.check(f"input[value={valor}]")
+    tel.click("text=Guardar preferencias")
+    tel.reload()
+    captura("15-vista-adaptada")
+    contexto.clear_cookies()
+
+    tel.goto(f"{URL}/ingresar")
+    tel.click("text=Entrar como dueña")
+    tel.goto(f"{URL}/mascotas")
+    tel.click("text=Retirar a Luna")
+    captura("18-mascotas")
+    tel.click("text=Editar a Luna")
+    captura("19-editar-mascota")
+    tel.goto(f"{URL}/reservas?ver=cerradas")
+    captura("20-reservas-cerradas")
+    tel.click("text=Contratar de nuevo")
+    captura("21-contratar-de-nuevo")
+    contexto.close()
+
+    pc = navegador.new_context(viewport={"width": 820, "height": 640}, device_scale_factor=2).new_page()
+    pc.goto(f"{URL}/cuidadores")
+    pc.select_option("#apoyo", "senas")
+    pc.click("main button.boton")
+    captura("16-apoyos", pc)
+    pc.goto(f"{URL}/ingresar")
+    pc.click("text=Entrar como dueña")
+    pc.set_viewport_size({"width": 640, "height": 640})
+    pc.goto(f"{URL}/contratar/1")
+    pc.click("text=Revisar solicitud")
+    captura("17-resumen-errores", pc)
+
+
 def main():
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     with tempfile.TemporaryDirectory() as carpeta:
@@ -74,6 +124,7 @@ def main():
             with sync_playwright() as p:
                 navegador = p.chromium.launch(channel="chrome")
                 recorrer(navegador.new_page(viewport={"width": 900, "height": 760}, device_scale_factor=2))
+                recorrer_mejoras(navegador)
                 navegador.close()
         finally:
             servidor.shutdown()
